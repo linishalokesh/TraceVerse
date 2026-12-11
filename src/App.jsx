@@ -1,11 +1,11 @@
 
 import { useRef, useState } from "react";
 import {
-  Activity, ArrowUpRight, BrainCircuit, ChevronDown,
-ChevronRight, Code2, Command, FileCode2, FileText, FolderGit2,
-GitBranch, GitFork, LayoutDashboard, Network, Play,
-Search, Settings, ShieldCheck, ShieldAlert, UploadCloud,
-Zap, Clock3, CheckCircle2, Plus, Bell
+  Activity, ArrowUpRight, BrainCircuit, ChevronDown,Dna,
+  ChevronRight, Code2, Command, FileCode2, FileText, FolderGit2,
+  GitBranch, GitFork, LayoutDashboard, Network, Play,
+  Search, Settings, ShieldCheck, UploadCloud,
+  Zap, Clock3, CheckCircle2, Plus, Bell
 } from "lucide-react";
 
 import "./App.css";
@@ -16,12 +16,14 @@ import AIAssistant from "./pages/AIAssistant";
 import ArchitectureMap from "./pages/ArchitectureMap";
 import CodeDetective from "./pages/CodeDetective";
 import Reports from "./pages/Reports";
+import CodeDNA from "./pages/CodeDNA";
 
 function App() {
   const [active, setActive] = useState("Overview");
   const [repo, setRepo] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
   const fileRef = useRef(null);
 
   const navigation = [
@@ -31,7 +33,8 @@ function App() {
         { name: "Overview", icon: LayoutDashboard },
         { name: "Code Explorer", icon: Code2 },
         { name: "Architecture Map", icon: Network },
-        { name: "Live Replay", icon: Play }
+        { name: "Live Replay", icon: Play },
+        {name: "Code DNA",icon: Dna},
       ]
     },
     {
@@ -40,21 +43,21 @@ function App() {
         { name: "Impact Analysis", icon: GitFork },
         { name: "AI Assistant", icon: BrainCircuit },
         { name: "Code Detective", icon: ShieldCheck },
-        {name: "Reports", icon: FileText}
+        { name: "Reports", icon: FileText }
       ]
     }
   ];
 
   const projects = [
-    { name: "e-commerce-api", lang: "Python", files: 42, functions: 128, color: "#a78bfa", status: "Analyzed" },
-    { name: "student-management", lang: "Python", files: 26, functions: 84, color: "#60a5fa", status: "Analyzed" },
-    { name: "payment-service", lang: "JavaScript", files: 18, functions: 56, color: "#fbbf24", status: "Pending" }
+    { name: "e-commerce-api", lang: "Python", files: 42, functions: 128, color: "#c58a36", status: "Analyzed" },
+    { name: "student-management", lang: "Python", files: 26, functions: 84, color: "#85827c", status: "Analyzed" },
+    { name: "payment-service", lang: "JavaScript", files: 18, functions: 56, color: "#c58a36", status: "Pending" }
   ];
 
   const chooseFile = (file) => {
     if (!file) return;
     setRepo(file);
-    setNotice(`${file.name} added successfully`);
+    setNotice(`${file.name} selected successfully`);
   };
 
   const handleNavigation = (name) => {
@@ -72,62 +75,200 @@ function App() {
     if (active === "Architecture Map") return <ArchitectureMap />;
     if (active === "Code Detective") return <CodeDetective />;
     if (active === "Reports") return <Reports />;
+    if (active === "Code DNA") return <CodeDNA />;
+
+    if (active === "Settings") {
+      return (
+        <div className="dashboard-content">
+          <div className="section-heading">
+            <div>
+              <span className="section-label">WORKSPACE / CONFIGURATION</span>
+              <h2>Settings</h2>
+              <p>Workspace settings are coming soon.</p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const quickLinks = [
+      { name: "Architecture Map", desc: "Visualize system connections", icon: Network },
+      { name: "Live Replay", desc: "Explore execution paths", icon: Play },
+      { name: "Impact Analysis", desc: "Discover affected components", icon: GitFork },
+      { name: "AI Assistant", desc: "Ask questions about code", icon: BrainCircuit }
+    ];
 
     return (
-      <div className="dashboard-content">
-        <section className="welcome-section">
-          <div>
+      <div className="dashboard-content overview-page">
+
+        {/* HERO */}
+        <section className="overview-hero">
+          <div className="hero-content">
             <div className="eyebrow">
-              <span className="status-dot" /> DEVELOPER WORKSPACE
+              <span className="status-dot" />
+              DEVELOPER INTELLIGENCE PLATFORM
             </div>
+
             <h1>
-              Understand your code.
+              SEE THE SYSTEM.
               <br />
-              <span>See the bigger picture.</span>
+              <span>NOT JUST THE CODE.</span>
             </h1>
+
             <p>
-              Explore architecture, trace execution and discover hidden dependencies.
+              Understand how your codebase works. Explore architecture,
+              trace execution and uncover hidden dependencies.
             </p>
-          </div>
 
-          <div className="welcome-decoration">
-            <div className="orbit orbit-one" />
-            <div className="orbit orbit-two" />
-            <div className="orbit-core"><Code2 size={35} /></div>
-            <span className="orbit-label">AST ENGINE</span>
-          </div>
-        </section>
+            <div className="hero-actions">
+              <button
+                className="primary-button"
+                onClick={() => handleNavigation("Code Explorer")}
+              >
+                Explore codebase <ArrowUpRight size={16} />
+              </button>
 
-        <section className="stats-grid">
-          {[
-            { label: "Repositories", value: "03", change: "+1 this week", icon: FolderGit2, color: "purple" },
-            { label: "Functions mapped", value: "268", change: "Across all projects", icon: GitBranch, color: "blue" },
-            { label: "Dependencies", value: "412", change: "Graph connections", icon: Network, color: "pink" },
-            { label: "Analysis status", value: "Ready", change: "Engine operational", icon: Zap, color: "green" }
-          ].map((stat) => (
-            <div className="stat-card" key={stat.label}>
-              <div className={`stat-icon ${stat.color}`}>
-                <stat.icon size={19} />
-              </div>
-              <span className="stat-label">{stat.label}</span>
-              <strong className="stat-value">{stat.value}</strong>
-              <span className="stat-change">{stat.change}</span>
+              <button
+                className="text-button"
+                onClick={() => handleNavigation("Architecture Map")}
+              >
+                View architecture <Network size={15} />
+              </button>
             </div>
-          ))}
+
+            <div className="hero-meta">
+              <span>BUILT FOR DEVELOPERS</span>
+              <span>TRACEVERSE / 001</span>
+            </div>
+          </div>
+
+          <div className="hero-visual">
+            <div className="visual-header">
+              <span>FIG 01 / CODE STRUCTURE</span>
+              <span>JS · 001</span>
+            </div>
+
+            <div className="code-window">
+              <div className="code-window-top">
+                <div className="window-dots"><i /><i /><i /></div>
+                <span>src / application.js</span>
+                <span className="code-file-type">JS</span>
+              </div>
+
+              <div className="code-lines">
+                <div><span>01</span><b>import</b> {`{`} Engine {`}`} <b>from</b> <em>'./core'</em></div>
+                <div><span>02</span></div>
+                <div><span>03</span><b>const</b> system = <b>new</b> Engine()</div>
+                <div><span>04</span></div>
+                <div><span>05</span>system.<em>initialize</em>()</div>
+                <div><span>06</span><b>await</b> system.<em>trace</em>()</div>
+                <div><span>07</span></div>
+                <div className="code-highlight"><span>08</span><b>return</b> system.<em>insights</em></div>
+              </div>
+
+              <div className="code-window-footer">
+                <span><i /> EDITOR VIEW</span>
+                <span>UTF-8</span>
+              </div>
+            </div>
+
+            <div className="visual-caption">
+              A different perspective on your codebase.
+            </div>
+          </div>
         </section>
 
-        <section className="content-grid">
-          <div className="left-column">
+        {/* METRICS */}
+        <section className="overview-metrics">
+          <div className="section-label">
+            PLATFORM OVERVIEW <span>/ AT A GLANCE</span>
+          </div>
+
+          <div className="metrics-grid">
+            <div className="metric">
+              <span>01 / REPOSITORIES</span>
+              <strong>03</strong>
+              <small>Sample workspaces</small>
+            </div>
+            <div className="metric">
+              <span>02 / FUNCTIONS</span>
+              <strong>268</strong>
+              <small>Sample project data</small>
+            </div>
+            <div className="metric">
+              <span>03 / CONNECTIONS</span>
+              <strong>412</strong>
+              <small>Illustrative graph data</small>
+            </div>
+            <div className="metric">
+              <span>04 / ENVIRONMENT</span>
+              <strong className="metric-status">READY</strong>
+              <small>Prototype interface</small>
+            </div>
+          </div>
+        </section>
+
+        {/* MAIN WORKSPACE */}
+        <section className="overview-workspace">
+          <div className="workspace-main">
             <div className="section-heading">
               <div>
-                <h2>Import a repository</h2>
-                <p>Start exploring your codebase in seconds.</p>
+                <span className="section-label">YOUR WORKSPACE / 01</span>
+                <h2>Recent projects</h2>
+                <p>Your sample repository workspaces.</p>
               </div>
-              <span className="step-tag">STEP 01</span>
+
+              <button
+                className="text-button"
+                onClick={() => setNotice("Showing sample projects")}
+              >
+                View all <ArrowUpRight size={15} />
+              </button>
             </div>
 
+            <div className="project-list">
+              {projects.map((project, index) => (
+                <div className="project-row" key={project.name}>
+                  <span className="project-number">0{index + 1}</span>
+
+                  <div
+                    className="project-icon"
+                    style={{ "--project-color": project.color }}
+                  >
+                    <FileCode2 size={19} />
+                  </div>
+
+                  <div className="project-info">
+                    <strong>{project.name}</strong>
+                    <span>
+                      {project.lang} · {project.files} files · {project.functions} functions
+                    </span>
+                  </div>
+
+                  <span className={`project-status ${project.status === "Analyzed" ? "complete" : "pending"}`}>
+                    {project.status === "Analyzed"
+                      ? <CheckCircle2 size={13} />
+                      : <Clock3 size={13} />}
+                    {project.status}
+                  </span>
+
+                  <button
+                    className="project-open"
+                    aria-label={`Open ${project.name}`}
+                    onClick={() => {
+                      handleNavigation("Code Explorer");
+                      setNotice(`Opened ${project.name} workspace`);
+                    }}
+                  >
+                    <ArrowUpRight size={17} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* UPLOAD */}
             <div
-              className={`upload-card ${dragging ? "dragging" : ""}`}
+              className={`upload-panel ${dragging ? "dragging" : ""}`}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragging(true);
@@ -138,7 +279,6 @@ function App() {
                 setDragging(false);
                 chooseFile(e.dataTransfer.files[0]);
               }}
-              onClick={() => fileRef.current.click()}
             >
               <input
                 ref={fileRef}
@@ -148,127 +288,73 @@ function App() {
                 onChange={(e) => chooseFile(e.target.files[0])}
               />
 
-              <div className="upload-icon"><UploadCloud size={27} /></div>
-              <h3>{repo ? repo.name : "Drop your repository here"}</h3>
-              <p>
-                {repo
-                  ? "Repository selected successfully."
-                  : "Drag and drop a ZIP or source file, or browse your computer."}
-              </p>
+              <div className="upload-symbol">
+                <UploadCloud size={23} />
+              </div>
+
+              <div className="upload-copy">
+                <strong>{repo ? repo.name : "Bring your codebase into focus."}</strong>
+                <p>
+                  {repo
+                    ? "File selected. Repository analysis is not connected yet."
+                    : "Select a ZIP or source file to add it to this prototype."}
+                </p>
+              </div>
 
               <button
-                className="primary-button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  fileRef.current.click();
-                }}
+                className="upload-button"
+                onClick={() => fileRef.current?.click()}
               >
-                <Plus size={17} />
-                {repo ? "Choose another file" : "Browse files"}
-              </button>
-              <span className="file-note">ZIP · PY · JS · JSX · TS · TSX</span>
-            </div>
-
-            <div className="section-heading projects-heading">
-              <div>
-                <h2>Recent projects</h2>
-                <p>Your recently explored repositories.</p>
-              </div>
-              <button className="text-button" onClick={() => setNotice("Showing all projects")}>
-                View all <ArrowUpRight size={15} />
+                {repo ? "Change file" : "Select files"} <Plus size={15} />
               </button>
             </div>
+          </div>
 
-            <div className="projects-card">
-              {projects.map((project) => (
-                <div className="project-row" key={project.name}>
-                  <div className="project-icon" style={{ "--project-color": project.color }}>
-                    <FileCode2 size={20} />
-                  </div>
-                  <div className="project-details">
-                    <strong>{project.name}</strong>
-                    <span>
-                      {project.lang} <i /> {project.files} files <i /> {project.functions} functions
-                    </span>
-                  </div>
-                  <span className={`project-status ${project.status === "Analyzed" ? "complete" : "pending"}`}>
-                    {project.status === "Analyzed"
-                      ? <CheckCircle2 size={13} />
-                      : <Clock3 size={13} />}
-                    {project.status}
-                  </span>
+          {/* SIDE PANEL */}
+          <aside className="workspace-side">
+            <span className="section-label">QUICK ACCESS / 02</span>
+            <h2>Go deeper.</h2>
+
+            <div className="quick-links">
+              {quickLinks.map((item, index) => {
+                const Icon = item.icon;
+
+                return (
                   <button
-                    className="row-arrow"
-                    onClick={() => {
-                      setActive("Code Explorer");
-                      setNotice(`Opened ${project.name}`);
-                    }}
+                    className="quick-link"
+                    key={item.name}
+                    onClick={() => handleNavigation(item.name)}
                   >
-                    <ArrowUpRight size={17} />
+                    <span className="quick-number">0{index + 1}</span>
+                    <Icon size={18} />
+                    <span className="quick-info">
+                      <strong>{item.name}</strong>
+                      <small>{item.desc}</small>
+                    </span>
+                    <ArrowUpRight size={15} />
                   </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="right-column">
-            <div className="section-heading">
-              <div>
-                <h2>Quick access</h2>
-                <p>Jump into your tools.</p>
-              </div>
+                );
+              })}
             </div>
 
-            <div className="quick-card">
-              {[
-                { name: "Architecture Map", desc: "Visualize function connections", icon: Network, color: "purple" },
-                { name: "Live Execution", desc: "Replay code execution paths", icon: Play, color: "pink" },
-                { name: "Impact Analysis", desc: "Discover affected components", icon: GitFork, color: "blue" },
-                { name: "AI Code Assistant", desc: "Ask questions about your code", icon: BrainCircuit, color: "green" }
-              ].map((item) => (
-                <button
-                  className="quick-item"
-                  key={item.name}
-                  onClick={() =>
-                    handleNavigation(
-                      item.name === "Live Execution"
-                        ? "Live Replay"
-                        : item.name === "AI Code Assistant"
-                        ? "AI Assistant"
-                        : item.name
-                    )
-                  }
-                >
-                  <div className={`quick-icon ${item.color}`}>
-                    <item.icon size={19} />
-                  </div>
-                  <div>
-                    <strong>{item.name}</strong>
-                    <span>{item.desc}</span>
-                  </div>
-                  <ArrowUpRight size={16} className="quick-arrow" />
-                </button>
-              ))}
-            </div>
-
-            <div className="activity-card">
-              <div className="activity-title">
-                <h3>System status</h3>
-                <span><i /> All systems normal</span>
+            <div className="system-note">
+              <div className="system-note-top">
+                <ShieldCheck size={17} />
+                <span>ENVIRONMENT STATUS</span>
               </div>
-              <div className="system-row"><span>AST Parser</span><strong>Ready</strong></div>
-              <div className="system-row"><span>Graph Engine</span><strong>Ready</strong></div>
-              <div className="system-row"><span>Execution Engine</span><strong>Ready</strong></div>
-              <div className="system-footer">
-                <Activity size={15} /> TRACEVERSE CORE v1.0
-              </div>
+              <strong>Prototype environment ready</strong>
+              <p>
+                Interface and sample workspaces are available.
+                Live repository analysis is not connected yet.
+              </p>
             </div>
-          </div>
+          </aside>
         </section>
 
-        <footer className="dashboard-footer">
-          <span>© 2026 TRACEVERSE · BUILT BY NEXORA</span>
-          <span><Command size={13} /> Code intelligence, visualized.</span>
+        <footer className="overview-footer">
+          <span>TRACEVERSE © 2026</span>
+          <span>BUILT BY NEXORA</span>
+          <span>CODE INTELLIGENCE, VISUALIZED.</span>
         </footer>
       </div>
     );
@@ -298,6 +384,7 @@ function App() {
           {navigation.map((group) => (
             <div className="nav-group" key={group.title}>
               <p className="nav-heading">{group.title}</p>
+
               {group.items.map(({ name, icon: Icon }) => (
                 <button
                   key={name}
@@ -314,9 +401,13 @@ function App() {
         </div>
 
         <div className="sidebar-bottom">
-          <button className="nav-item" onClick={() => handleNavigation("Settings")}>
+          <button
+            className={`nav-item ${active === "Settings" ? "active" : ""}`}
+            onClick={() => handleNavigation("Settings")}
+          >
             <Settings size={18} /> Settings
           </button>
+
           <div className="user-profile">
             <div className="user-avatar">LL</div>
             <div className="user-info">
@@ -339,10 +430,36 @@ function App() {
           <div className="top-actions">
             <div className="search-box">
               <Search size={16} />
-              <input placeholder="Search anything..." />
+              <input
+  placeholder="Search projects..."
+  value={search}
+  onChange={(e) => setSearch(e.target.value)}
+  onKeyDown={(e) => {
+    if (e.key === "Enter") {
+      const result = projects.find((p) =>
+        p.name.toLowerCase().includes(search.toLowerCase())
+      );
+
+      if (result) {
+        setActive("Code Explorer");
+        setNotice(`Opening ${result.name}`);
+      } else {
+        setNotice("No matching project found");
+      }
+    }
+  }}
+/>
               <kbd>⌘ K</kbd>
             </div>
-            <button className="icon-button"><Bell size={18} /></button>
+
+            <button
+              className="icon-button"
+              onClick={() => setNotice("You're all caught up")}
+              aria-label="Notifications"
+            >
+              <Bell size={18} />
+            </button>
+
             <div className="top-avatar">LL</div>
           </div>
         </header>

@@ -1,8 +1,5 @@
+
 import { useState } from "react";
-import {
-  Bug, Search, AlertTriangle, CheckCircle2,
-  Lightbulb, Code2, ArrowRight, Sparkles
-} from "lucide-react";
 import "./CodeDetective.css";
 
 const issues = [
@@ -19,7 +16,7 @@ const issues = [
     id: 2,
     type: "Warning",
     title: "Possible division by zero",
-    line: 8,
+    line: 9,
     description: "The divisor may be zero, causing a runtime error.",
     fix: "Check whether count is greater than zero before dividing.",
     code: "if (count !== 0) {\n  average = sum / count;\n}"
@@ -56,47 +53,66 @@ export default function CodeDetective() {
 
   return (
     <div className="detective-page">
+
       <div className="detective-header">
         <div>
-          <div className="detective-eyebrow">
-            <Bug size={14} /> INTELLIGENT DEBUGGING
-          </div>
+          <span className="detective-eyebrow">
+            TRACEVERSE / CODE ANALYSIS
+          </span>
+
           <h1>Code Detective</h1>
-          <p>Find issues, understand their impact, and explore suggested fixes.</p>
+
+          <p>
+            Find issues, understand their impact, and explore suggested fixes.
+          </p>
         </div>
 
-        <button className="detective-scan" onClick={() => setScanned(true)}>
-          <Sparkles size={16} />
-          Analyze Code
+        <button
+          className="detective-scan"
+          onClick={() => setScanned(true)}
+        >
+          ANALYZE CODE <span>↗</span>
         </button>
       </div>
 
+      {/* STATISTICS */}
+
       <div className="detective-stats">
         <div className="detective-stat">
-          <span>Detected issues</span>
-          <strong>{scanned ? "3" : "—"}</strong>
+          <span>DETECTED ISSUES</span>
+          <strong>{scanned ? "03" : "—"}</strong>
         </div>
+
         <div className="detective-stat">
-          <span>Errors</span>
-          <strong className="error-number">1</strong>
+          <span>ERRORS</span>
+          <strong className="error-number">01</strong>
         </div>
+
         <div className="detective-stat">
-          <span>Warnings</span>
-          <strong className="warning-number">1</strong>
+          <span>WARNINGS</span>
+          <strong className="warning-number">01</strong>
         </div>
+
         <div className="detective-stat">
-          <span>Code health</span>
-          <strong className="health-number">Needs review</strong>
+          <span>CODE HEALTH</span>
+          <strong className="health-number">Review needed</strong>
         </div>
       </div>
 
+      {/* MAIN WORKSPACE */}
+
       <div className="detective-workspace">
+
+        {/* SOURCE CODE */}
+
         <section className="detective-code-panel">
+
           <div className="detective-panel-heading">
             <div>
-              <Code2 size={17} />
-              <strong>Source Code</strong>
+              <span className="panel-index">01</span>
+              <strong>SOURCE CODE</strong>
             </div>
+
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
@@ -108,27 +124,35 @@ export default function CodeDetective() {
           </div>
 
           <div className="detective-file">
-            <span>📄</span> calculateAverage.js
+            <span>calculateAverage.js</span>
             <span className="file-status">SAMPLE FILE</span>
           </div>
 
           <div className="detective-code">
             {sampleCode.map((line, index) => {
-              const issue = issues.find((item) => item.line === index + 1);
+              const issue = issues.find(
+                (item) => item.line === index + 1
+              );
 
               return (
                 <div
                   key={index}
                   className={`detective-code-line ${
                     issue ? "has-issue" : ""
-                  } ${selected?.line === index + 1 ? "active-issue" : ""}`}
+                  } ${
+                    selected?.line === index + 1 ? "active-issue" : ""
+                  }`}
                   onClick={() => issue && setSelected(issue)}
                 >
-                  <span className="line-number">{index + 1}</span>
+                  <span className="line-number">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+
                   <code>{line || " "}</code>
+
                   {issue && (
                     <span className={`line-indicator ${issue.type.toLowerCase()}`}>
-                      ●
+                      {issue.type.toUpperCase()}
                     </span>
                   )}
                 </div>
@@ -137,17 +161,22 @@ export default function CodeDetective() {
           </div>
 
           <div className="detective-code-footer">
-            <span><span className="status-dot" /> Sample code loaded</span>
+            <span>SAMPLE CODE LOADED</span>
             <span>{language}</span>
           </div>
+
         </section>
 
+        {/* ISSUE DETECTION */}
+
         <section className="detective-issues-panel">
+
           <div className="detective-panel-heading">
             <div>
-              <Search size={17} />
-              <strong>Issue Detection</strong>
+              <span className="panel-index">02</span>
+              <strong>ISSUE DETECTION</strong>
             </div>
+
             <span className="issue-count">03 ISSUES</span>
           </div>
 
@@ -160,52 +189,59 @@ export default function CodeDetective() {
                 }`}
                 onClick={() => setSelected(issue)}
               >
-                <div className={`issue-icon ${issue.type.toLowerCase()}`}>
-                  {issue.type === "Error" ? (
-                    <AlertTriangle size={17} />
-                  ) : issue.type === "Warning" ? (
-                    <AlertTriangle size={17} />
-                  ) : (
-                    <Lightbulb size={17} />
-                  )}
-                </div>
-
                 <div className="issue-content">
                   <strong>{issue.title}</strong>
-                  <span>Line {issue.line} · {issue.type}</span>
+
+                  <span>
+                    LINE {issue.line} / {issue.type.toUpperCase()}
+                  </span>
                 </div>
 
-                <ArrowRight size={15} />
+                <span className="issue-arrow">↗</span>
               </button>
             ))}
           </div>
 
+          {/* SELECTED ISSUE DETAILS */}
+
           <div className="detective-detail">
-            <div className="detail-label">SELECTED ISSUE</div>
+
+            <span className="detail-label">
+              SELECTED ISSUE / {String(selected.id).padStart(2, "0")}
+            </span>
+
             <h3>{selected.title}</h3>
+
+            <span className={`detail-severity ${selected.type.toLowerCase()}`}>
+              {selected.type.toUpperCase()}
+            </span>
+
             <p>{selected.description}</p>
 
             <div className="suggested-fix">
-              <div className="suggested-fix-title">
-                <Sparkles size={15} />
-                Suggested Fix
-              </div>
+              <span className="suggested-fix-title">
+                SUGGESTED FIX
+              </span>
+
               <p>{selected.fix}</p>
+
               <pre>{selected.code}</pre>
             </div>
 
             <div className="detective-note">
-              <CheckCircle2 size={15} />
               Review the suggestion before applying changes.
             </div>
+
           </div>
+
         </section>
+
       </div>
 
       <div className="detective-disclaimer">
-        <Sparkles size={15} />
-        Prototype preview — issue detection and fixes use predefined sample data.
+        SAMPLE ANALYSIS DATA / PREDEFINED PROTOTYPE RESPONSES
       </div>
+
     </div>
   );
 }

@@ -62,13 +62,20 @@ const relationships = [
   ["process_user", "format_response"]
 ];
 
+const positions = {
+  get_user: { left: "50%", top: "8%" },
+  find_user: { left: "17%", top: "43%" },
+  process_user: { left: "72%", top: "43%" },
+  validate_user: { left: "45%", top: "79%" },
+  format_response: { left: "87%", top: "79%" }
+};
+
 export default function ImpactAnalysis() {
   const [selected, setSelected] = useState("validate_user");
   const [search, setSearch] = useState("");
 
-  const changed = functions.find(f => f.id === selected);
+  const changed = functions.find(fn => fn.id === selected);
 
-  // Find all functions that depend directly or indirectly on the selected function.
   const getAffected = (id, found = new Set()) => {
     functions.forEach(fn => {
       if (fn.dependsOn.includes(id) && !found.has(fn.id)) {
@@ -80,66 +87,93 @@ export default function ImpactAnalysis() {
   };
 
   const affected = getAffected(selected);
-  const impacted = functions.filter(f => affected.has(f.id));
-  const visible = functions.filter(f =>
-    f.name.toLowerCase().includes(search.toLowerCase())
+  const impacted = functions.filter(fn => affected.has(fn.id));
+
+  const visible = functions.filter(fn =>
+    fn.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const isRelated = (id) => id === selected || affected.has(id);
+  const risk = impacted.length >= 2
+    ? "High"
+    : impacted.length === 1
+      ? "Medium"
+      : "Low";
 
-  const risk = impacted.length >= 2 ? "High" : impacted.length === 1 ? "Medium" : "Low";
+  const isRelated = id => id === selected || affected.has(id);
 
   return (
     <div className="impact-page">
-      <div className="impact-heading">
+
+      {/* HEADER */}
+
+      <header className="impact-heading">
         <div>
           <div className="impact-eyebrow">
-            <ShieldAlert size={13}/> CODE INTELLIGENCE / CHANGE ANALYSIS
+            <ShieldAlert size={13} />
+            CODE INTELLIGENCE / CHANGE ANALYSIS
           </div>
-          <h1>Impact Analysis</h1>
-          <p>Understand what breaks before changing a single line of code.</p>
+          <h1>Impact Analysis<span>.</span></h1>
+          <p>Understand what a change touches before it reaches production.</p>
         </div>
-        <div className="impact-status">
-          <Activity size={14}/> DEPENDENCY ANALYZER
-        </div>
-      </div>
 
-      <div className="impact-summary">
-        <div className="impact-summary-card">
-          <span>SELECTED FUNCTION</span>
+        <div className="impact-status">
+          <Activity size={14} />
+          DEPENDENCY ANALYSIS
+        </div>
+      </header>
+
+      {/* SUMMARY */}
+
+      <section className="impact-summary">
+
+        <div className="impact-summary-card impact-selected-card">
+          <span>CHANGE TARGET</span>
           <strong>{changed.name}</strong>
           <small>{changed.file} · Lines {changed.line}</small>
         </div>
+
         <div className="impact-summary-card">
-          <span>DIRECT & INDIRECT IMPACT</span>
-          <strong>{impacted.length}</strong>
-          <small>Potentially affected functions</small>
+          <span>DEPENDENT FUNCTIONS</span>
+          <strong>{impacted.length.toString().padStart(2, "0")}</strong>
+          <small>Direct and indirect impact</small>
         </div>
+
         <div className="impact-summary-card">
-          <span>CHANGE RISK</span>
-          <strong className={`risk-${risk.toLowerCase()}`}>{risk}</strong>
+          <span>ESTIMATED CHANGE RISK</span>
+          <strong className={`risk-${risk.toLowerCase()}`}>{risk.toUpperCase()}</strong>
           <small>Based on dependency count</small>
         </div>
+
         <div className="impact-summary-card">
-          <span>TOTAL FUNCTIONS</span>
-          <strong>{functions.length}</strong>
-          <small>Analyzed in this project</small>
+          <span>PROJECT FUNCTIONS</span>
+          <strong>{functions.length.toString().padStart(2, "0")}</strong>
+          <small>In the sample dependency graph</small>
         </div>
-      </div>
+
+      </section>
+
+      {/* MAIN LAYOUT */}
 
       <div className="impact-layout">
+
+        {/* FUNCTION SELECTOR */}
+
         <section className="impact-selector">
+
           <div className="impact-panel-heading">
-            <div><FileCode2 size={16}/> <strong>Choose a function</strong></div>
-            <span>CHANGE TARGET</span>
+            <div>
+              <FileCode2 size={15} />
+              <strong>Change target</strong>
+            </div>
+            <span>01 / SELECT</span>
           </div>
 
           <div className="impact-search">
-            <Search size={14}/>
+            <Search size={14} />
             <input
-              placeholder="Search functions..."
+              placeholder="Find a function..."
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={event => setSearch(event.target.value)}
             />
           </div>
 
@@ -150,55 +184,80 @@ export default function ImpactAnalysis() {
                 className={`function-option ${selected === fn.id ? "function-option-active" : ""}`}
                 onClick={() => setSelected(fn.id)}
               >
-                <div className="function-option-icon"><GitBranch size={15}/></div>
-                <div>
+                <div className="function-option-icon">
+                  <GitBranch size={14} />
+                </div>
+
+                <div className="function-option-info">
                   <strong>{fn.name}</strong>
                   <span>{fn.file} · Lines {fn.line}</span>
                 </div>
-                {selected === fn.id && <CheckCircle2 size={16}/>}
+
+                {selected === fn.id && (
+                  <CheckCircle2 size={15} className="function-selected-icon" />
+                )}
               </button>
             ))}
-            {visible.length === 0 && <p className="impact-empty">No functions found.</p>}
+
+            {visible.length === 0 && (
+              <p className="impact-empty">No matching functions found.</p>
+            )}
           </div>
 
           <div className="change-description">
-            <span>SELECTED FUNCTION DETAILS</span>
+            <span>SELECTED FUNCTION / DETAILS</span>
             <h3>{changed.name}</h3>
             <p>{changed.description}</p>
-            <div><Layers size={13}/> {changed.dependsOn.length} direct dependencies</div>
+
+            <div className="description-meta">
+              <Layers size={13} />
+              {changed.dependsOn.length} direct dependencies
+            </div>
           </div>
+
         </section>
 
+        {/* DEPENDENCY GRAPH */}
+
         <section className="impact-graph-panel">
+
           <div className="impact-panel-heading">
-            <div><GitBranch size={16}/> <strong>Dependency Blast Radius</strong></div>
-            <span>LIVE VISUALIZATION</span>
+            <div>
+              <GitBranch size={15} />
+              <strong>Dependency map</strong>
+            </div>
+            <span>02 / RELATIONSHIPS</span>
           </div>
 
           <div className="impact-legend">
-            <span><i className="legend-target"/> Changed function</span>
-            <span><i className="legend-affected"/> Affected function</span>
-            <span><i className="legend-normal"/> Unaffected</span>
+            <span><i className="legend-target" /> Change target</span>
+            <span><i className="legend-affected" /> Affected</span>
+            <span><i className="legend-normal" /> Unaffected</span>
           </div>
 
           <div className="impact-graph">
+
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
               {relationships.map(([from, to]) => {
-                const positions = {
+                const a = {
                   get_user: [50, 12],
                   find_user: [17, 48],
                   process_user: [72, 48],
                   validate_user: [45, 84],
                   format_response: [87, 84]
                 };
-                const a = positions[from];
-                const b = positions[to];
+
+                const start = a[from];
+                const end = a[to];
                 const active = isRelated(from) && isRelated(to);
+
                 return (
                   <line
-                    key={from + to}
-                    x1={a[0]} y1={a[1] + 5}
-                    x2={b[0]} y2={b[1]}
+                    key={`${from}-${to}`}
+                    x1={start[0]}
+                    y1={start[1] + 5}
+                    x2={end[0]}
+                    y2={end[1]}
                     className={active ? "impact-edge-active" : "impact-edge"}
                   />
                 );
@@ -206,48 +265,60 @@ export default function ImpactAnalysis() {
             </svg>
 
             {functions.map(fn => {
-              const positions = {
-                get_user: { left: "50%", top: "8%" },
-                find_user: { left: "17%", top: "43%" },
-                process_user: { left: "72%", top: "43%" },
-                validate_user: { left: "45%", top: "79%" },
-                format_response: { left: "87%", top: "79%" }
-              };
+              const isTarget = selected === fn.id;
+              const isAffected = affected.has(fn.id);
 
               return (
                 <button
                   key={fn.id}
                   style={positions[fn.id]}
                   onClick={() => setSelected(fn.id)}
-                  className={`impact-node ${selected === fn.id ? "impact-node-target" : affected.has(fn.id) ? "impact-node-affected" : ""}`}
+                  className={`impact-node ${isTarget ? "impact-node-target" : isAffected ? "impact-node-affected" : ""}`}
                 >
-                  <GitBranch size={13}/>
+                  <GitBranch size={13} />
                   <strong>{fn.name}</strong>
-                  <span>{selected === fn.id ? "CHANGE TARGET" : affected.has(fn.id) ? "AFFECTED" : "UNAFFECTED"}</span>
+                  <span>
+                    {isTarget
+                      ? "CHANGE TARGET"
+                      : isAffected
+                        ? "AFFECTED"
+                        : "UNAFFECTED"}
+                  </span>
                 </button>
               );
             })}
+
           </div>
 
           <div className="impact-note">
-            <AlertTriangle size={15}/>
-            <span>Changing <strong>{changed.name}</strong> may affect {impacted.length} other function(s).</span>
+            <AlertTriangle size={15} />
+            <span>
+              Changing <strong>{changed.name}</strong> may affect{" "}
+              <strong>{impacted.length}</strong> other function(s).
+            </span>
           </div>
+
         </section>
+
       </div>
 
+      {/* AFFECTED COMPONENTS */}
+
       <section className="affected-section">
+
         <div className="affected-heading">
           <div>
-            <h2>Potentially Affected Components</h2>
-            <p>Functions that depend directly or indirectly on your selected function.</p>
+            <div className="impact-eyebrow">DOWNSTREAM DEPENDENCIES</div>
+            <h2>Potentially affected components</h2>
+            <p>Functions that depend directly or indirectly on the selected target.</p>
           </div>
-          <span>{impacted.length} COMPONENTS</span>
+
+          <span>{impacted.length.toString().padStart(2, "0")} COMPONENTS</span>
         </div>
 
         {impacted.length === 0 ? (
           <div className="no-impact">
-            <CheckCircle2 size={22}/>
+            <CheckCircle2 size={22} />
             <strong>No dependent functions detected.</strong>
             <p>This function has no upstream dependencies in the sample graph.</p>
           </div>
@@ -255,23 +326,38 @@ export default function ImpactAnalysis() {
           <div className="affected-list">
             {impacted.map(fn => (
               <div className="affected-item" key={fn.id}>
-                <div className="affected-icon"><AlertTriangle size={16}/></div>
+
+                <div className="affected-icon">
+                  <AlertTriangle size={15} />
+                </div>
+
                 <div className="affected-info">
                   <strong>{fn.name}</strong>
                   <span>{fn.file} · Lines {fn.line}</span>
                 </div>
-                <span className="affected-tag">Potential impact</span>
-                <ArrowRight size={15}/>
+
+                <span className="affected-tag">POTENTIAL IMPACT</span>
+
+                <button
+                  className="affected-open"
+                  onClick={() => setSelected(fn.id)}
+                  title={`Analyze ${fn.name}`}
+                >
+                  <ArrowRight size={15} />
+                </button>
+
               </div>
             ))}
           </div>
         )}
+
       </section>
 
-      <div className="impact-footer">
-        <span><Zap size={12}/> ANALYSIS BASED ON SAMPLE DEPENDENCY DATA</span>
-        <span>TRACEVERSE · IMPACT ENGINE</span>
-      </div>
+      <footer className="impact-footer">
+        <span><Zap size={12} /> SAMPLE DEPENDENCY DATA</span>
+        <span>TRACEVERSE / IMPACT MODULE</span>
+      </footer>
+
     </div>
   );
 }

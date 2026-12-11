@@ -340,14 +340,43 @@ export default function CodeExplorer() {
               </div>
             </div>
 
-            <div className="calls-list">
-              <span>CONNECTED FUNCTIONS</span>
-              <div className="calls-items">
-                {current.calls.length ? current.calls.map(call => (
-                  <div key={call}><ArrowRight size={11} />{call}</div>
-                )) : <p>No outgoing calls detected.</p>}
-              </div>
-            </div>
+            
+<div className="calls-list">
+  <span>CONNECTED FUNCTIONS</span>
+  <div className="calls-items">
+    {[
+      ...current.calls,
+      ...nodes
+        .filter(node => node.calls.includes(current.id))
+        .map(node => node.id)
+    ].filter((id, index, arr) => arr.indexOf(id) === index).length ? (
+      [
+        ...current.calls,
+        ...nodes
+          .filter(node => node.calls.includes(current.id))
+          .map(node => node.id)
+      ]
+        .filter((id, index, arr) => arr.indexOf(id) === index)
+        .map(id => {
+          const target = nodes.find(node => node.id === id);
+
+          return (
+            <button
+              key={id}
+              className="connection-button"
+              onClick={() => selectNode(target)}
+            >
+              <ArrowRight size={11} />
+              {target.label}
+            </button>
+          );
+        })
+    ) : (
+      <p>No connected functions detected.</p>
+    )}
+  </div>
+</div>
+
 
             {showAll && (
               <div className="insight-note">
