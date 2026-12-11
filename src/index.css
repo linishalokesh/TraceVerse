@@ -1,0 +1,28 @@
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+#root {
+  max-width: none;
+  text-align: left;
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+}
