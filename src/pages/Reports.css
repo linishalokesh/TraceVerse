@@ -554,3 +554,5 @@
     justify-content: space-between;
   }
 }
+
+.report-diagram{display:block;width:100%;height:auto}.document-text{white-space:pre-wrap;overflow-wrap:anywhere}.report-format-options{flex-wrap:wrap}

@@ -477,3 +477,5 @@
     border-bottom: 1px solid #deddd7;
   }
 }
+
+.detective-modes{display:flex;flex-wrap:wrap;gap:.4rem}.detective-modes button,.detective-detail button:not(.detective-issue){color:inherit;background:transparent;border:1px solid #796345;padding:.5rem .75rem;cursor:pointer}.detective-modes [aria-pressed=true]{border-color:#c58a36;color:#c58a36}.detective-code-panel textarea{display:block;width:100%;min-height:8rem;background:#151310;color:#f5f4f0;padding:1rem;font-family:monospace}

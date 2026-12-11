@@ -1,267 +1,73 @@
-
-import { useState } from "react";
-import "./ArchitectureMap.css";
-
-const nodes = [
-  {
-    id: "frontend",
-    name: "Frontend",
-    type: "Application",
-    x: 12,
-    y: 35,
-    desc: "User interface and client-side logic."
-  },
-  {
-    id: "api",
-    name: "API Gateway",
-    type: "Routing",
-    x: 38,
-    y: 35,
-    desc: "Receives and routes incoming requests."
-  },
-  {
-    id: "auth",
-    name: "Authentication",
-    type: "Security",
-    x: 65,
-    y: 12,
-    desc: "Handles login and access control."
-  },
-  {
-    id: "service",
-    name: "Core Services",
-    type: "Business Logic",
-    x: 65,
-    y: 55,
-    desc: "Processes application operations."
-  },
-  {
-    id: "database",
-    name: "Database",
-    type: "Storage",
-    x: 87,
-    y: 35,
-    desc: "Stores application data."
-  }
-];
-
-const connections = [
-  ["frontend", "api"],
-  ["api", "auth"],
-  ["api", "service"],
-  ["auth", "database"],
-  ["service", "database"]
-];
-
+import { lazy, Suspense, useState, useCallback } from "react";
+import { useGraph } from "../context/GraphContext";
+import StudioGraph from "./StudioGraph";
+const City = lazy(() => import("./CodeCity"));
 export default function ArchitectureMap() {
-  const [selected, setSelected] = useState("api");
-
-  const activeNode = nodes.find((node) => node.id === selected);
-
-  const connectionCount = connections.filter((connection) =>
-    connection.includes(selected)
-  ).length;
-
+  const { graphData: g, navigateToLocation } = useGraph(),
+    [city, setCity] = useState(false),
+    [expanded, setExpanded] = useState([]);
+  const jump = useCallback(
+    (n) => navigateToLocation(n.file, n.start_line, n.id),
+    [navigateToLocation],
+  );
+  const files = Object.keys(g.files),
+    group = (file) => "module:" + file;
+  const nodes = files.flatMap((file) => [
+    { id: group(file), kind: "module", label: file, file },
+    ...g.nodes.filter(
+      (n) => n.file === file && (expanded.includes(file) || n.nodeType),
+    ),
+  ]);
+  const ids = new Set(nodes.map((n) => n.id)),
+    byId = new Map(g.nodes.map((n) => [n.id, n]));
+  const visible = (id) => (ids.has(id) ? id : group(byId.get(id)?.file));
+  const edges = g.edges
+    .filter((e) => e.target && !e.uncertain)
+    .map((e) => ({
+      ...e,
+      source: visible(e.source),
+      target: visible(e.target),
+    }))
+    .filter((e) => e.source !== e.target);
   return (
-    <div className="architecture-page">
-
-      <div className="architecture-heading">
-        <div>
-          <span className="architecture-eyebrow">
-            TRACEVERSE / VISUALIZATION
-          </span>
-          <h1>Architecture Map</h1>
-          <p>
-            Explore how different components connect across your codebase.
-          </p>
-        </div>
-
-        <span className="architecture-status">
-          <span></span>
-          SAMPLE GRAPH
-        </span>
-      </div>
-
-      <div className="architecture-stats">
-        <div>
-          <span>MODULES</span>
-          <strong>05</strong>
-        </div>
-
-        <div>
-          <span>CONNECTIONS</span>
-          <strong>05</strong>
-        </div>
-
-        <div>
-          <span>LAYERS</span>
-          <strong>04</strong>
-        </div>
-
-        <div>
-          <span>GRAPH STATUS</span>
-          <strong className="ready-text">Ready</strong>
-        </div>
-      </div>
-
-      <div className="architecture-layout">
-
-        <section className="architecture-canvas">
-
-          <div className="architecture-toolbar">
-            <div>
-              <span className="toolbar-index">01</span>
-              SYSTEM OVERVIEW
-            </div>
-
-            <span>05 COMPONENTS / 05 CONNECTIONS</span>
-          </div>
-
-          <div className="architecture-graph">
-
-            <svg
-              className="architecture-lines"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
+    <section className="studio-page">
+      <header>
+        <small>{g.project.name}</small>
+        <h1>Architecture Map</h1>
+        <div className="studio-tabs">
+          {["2D Map", "3D Code City"].map((m, i) => (
+            <button
+              key={m}
+              aria-pressed={city === Boolean(i)}
+              onClick={() => setCity(Boolean(i))}
             >
-              {connections.map(([from, to]) => {
-                const a = nodes.find((node) => node.id === from);
-                const b = nodes.find((node) => node.id === to);
-
-                return (
-                  <line
-                    key={from + to}
-                    x1={a.x + 5}
-                    y1={a.y + 5}
-                    x2={b.x + 5}
-                    y2={b.y + 5}
-                    className={
-                      selected === from || selected === to
-                        ? "connection active-line"
-                        : "connection"
-                    }
-                  />
-                );
-              })}
-            </svg>
-
-            {nodes.map((node) => (
-              <button
-                key={node.id}
-                className={`architecture-node ${
-                  selected === node.id ? "selected-node" : ""
-                }`}
-                style={{
-                  left: `${node.x}%`,
-                  top: `${node.y}%`
-                }}
-                onClick={() => setSelected(node.id)}
-              >
-                <span className="architecture-node-type">
-                  {node.type}
-                </span>
-
-                <strong>{node.name}</strong>
-
-                <span className="architecture-node-id">
-                  {node.id}
-                </span>
-              </button>
-            ))}
-
-          </div>
-
-          <div className="architecture-legend">
-            <span>
-              <i className="legend-purple" />
-              Application
-            </span>
-
-            <span>
-              <i className="legend-blue" />
-              Services
-            </span>
-
-            <span>
-              <i className="legend-pink" />
-              Data layer
-            </span>
-          </div>
-
-        </section>
-
-        <aside className="architecture-details">
-
-          <span className="detail-eyebrow">
-            COMPONENT DETAILS
-          </span>
-
-          {activeNode && (
-            <>
-              <div className="detail-number">
-                COMPONENT / {String(nodes.indexOf(activeNode) + 1).padStart(2, "0")}
-              </div>
-
-              <h2>{activeNode.name}</h2>
-
-              <span className="detail-type">
-                {activeNode.type}
-              </span>
-
-              <p>{activeNode.desc}</p>
-
-              <div className="detail-divider" />
-
-              <span className="detail-eyebrow">
-                COMPONENT INFORMATION
-              </span>
-
-              <div className="detail-row">
-                <span>Component ID</span>
-                <strong>{activeNode.id}</strong>
-              </div>
-
-              <div className="detail-row">
-                <span>Connections</span>
-                <strong>{connectionCount}</strong>
-              </div>
-
-              <div className="detail-row">
-                <span>Status</span>
-                <strong className="ready-text">Active</strong>
-              </div>
-            </>
-          )}
-
-          <div className="detail-divider" />
-
-          <span className="detail-eyebrow">
-            ALL COMPONENTS
-          </span>
-
-          <div className="architecture-component-list">
-            {nodes.map((node, index) => (
-              <button
-                key={node.id}
-                className={
-                  selected === node.id ? "component-active" : ""
-                }
-                onClick={() => setSelected(node.id)}
-              >
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                {node.name}
-              </button>
-            ))}
-          </div>
-
-        </aside>
-
-      </div>
-
-      <div className="architecture-note">
-        SAMPLE ARCHITECTURE DATA · PROTOTYPE VISUALIZATION
-      </div>
-
-    </div>
+              {m}
+            </button>
+          ))}
+        </div>
+      </header>
+      {city ? (
+        <Suspense fallback={<p>Loading city…</p>}>
+          <City g={g} onSelect={jump} />
+        </Suspense>
+      ) : (
+        <>
+          <p>{files.length} modules · Select a file to expand its symbols.</p>
+          <StudioGraph
+            nodes={nodes}
+            edges={edges}
+            onSelect={(n) =>
+              n.kind === "module" && n.id === group(n.file)
+                ? setExpanded((prev) =>
+                    prev.includes(n.file)
+                      ? prev.filter((f) => f !== n.file)
+                      : [...prev, n.file],
+                  )
+                : jump(n)
+            }
+          />
+        </>
+      )}
+    </section>
   );
 }

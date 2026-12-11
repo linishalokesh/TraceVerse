@@ -1,5 +1,8 @@
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@font-face { font-family: 'DM Sans'; src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2') format('woff2'); font-weight: 100 1000; font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: 'DM Mono'; src: url('@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'DM Mono'; src: url('@fontsource/dm-mono/files/dm-mono-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
 
 :root {
   font-family: 'DM Sans', sans-serif;
@@ -1714,3 +1717,5 @@ input:focus-visible {
   .upload-panel { flex-wrap: wrap; }
   .overview-footer { flex-wrap: wrap; }
 }
+
+.upload-panel{flex-wrap:wrap}.upload-copy{min-width:170px;flex:1}.upload-panel .repo-tools{flex-basis:100%;padding-top:10px;border-top:1px solid var(--line)}.repo-tools form{display:flex;flex:1;flex-wrap:wrap;gap:6px}.repo-tools form input{flex:1;min-width:120px}

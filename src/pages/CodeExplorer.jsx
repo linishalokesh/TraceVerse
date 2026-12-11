@@ -1,131 +1,119 @@
-
-import { useState } from "react";
+import {useGraphPlayback} from "./useGraphPlayback";
+import StudioGraph from "./StudioGraph";
+import ExplorerOverlay from "./ExplorerOverlay";
+import { analyzeImpact } from "../utils/impactAnalyzer";
+import { analyzeCodeIssues } from "../utils/detectiveAnalyzer";
+import { useGraph } from "../context/GraphContext";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
-  Code2, Network, Search, FileCode2, GitBranch,
-  ChevronRight, CircleDot, ArrowRight, Zap,
-  Activity, Database, Scan, Braces, Eye,
-  ArrowUpRight, Sparkles
+  Code2,
+  Network,
+  Search,
+  FileCode2,
+  GitBranch,
+  ChevronRight,
+  CircleDot,
+  ArrowRight,
+  Activity,
+  Scan,
+  Braces,
+  Eye,
+  ArrowUpRight,
+  Sparkles,
 } from "lucide-react";
 import "./CodeExplorer.css";
 
-const sourceCode = [
-  "def get_user(user_id):",
-  "    user = find_user(user_id)",
-  "    if user:",
-  "        return process_user(user)",
-  "    else:",
-  '        return "User not found"',
-  "",
-  "def find_user(user_id):",
-  "    return database.query(user_id)",
-  "",
-  "def process_user(user):",
-  "    details = validate_user(user)",
-  "    return format_response(details)",
-  "",
-  "def validate_user(user):",
-  "    return user.is_active",
-  "",
-  "def format_response(details):",
-  '    return {"status": "success"}',
-];
-
-const nodes = [
-  {
-    id: "get_user",
-    label: "get_user()",
-    x: 50,
-    y: 10,
-    lines: "1–6",
-    desc: "Main entry point. Retrieves a user and processes the result.",
-    calls: ["find_user", "process_user"],
-    type: "ENTRY",
-    color: "violet"
-  },
-  {
-    id: "find_user",
-    label: "find_user()",
-    x: 19,
-    y: 43,
-    lines: "8–9",
-    desc: "Queries the database to retrieve a user by ID.",
-    calls: ["database.query"],
-    type: "DATABASE",
-    color: "cyan"
-  },
-  {
-    id: "process_user",
-    label: "process_user()",
-    x: 70,
-    y: 43,
-    lines: "11–13",
-    desc: "Validates user data before formatting the response.",
-    calls: ["validate_user", "format_response"],
-    type: "PROCESS",
-    color: "pink"
-  },
-  {
-    id: "validate_user",
-    label: "validate_user()",
-    x: 45,
-    y: 77,
-    lines: "15–16",
-    desc: "Checks whether the user account is active.",
-    calls: [],
-    type: "VALIDATION",
-    color: "green"
-  },
-  {
-    id: "format_response",
-    label: "format_response()",
-    x: 86,
-    y: 77,
-    lines: "18–19",
-    desc: "Creates the final response object.",
-    calls: [],
-    type: "OUTPUT",
-    color: "orange"
-  },
-];
-
-const edges = [
-  ["get_user", "find_user"],
-  ["get_user", "process_user"],
-  ["process_user", "validate_user"],
-  ["process_user", "format_response"],
-];
-
 export default function CodeExplorer() {
-  const [selected, setSelected] = useState("get_user");
-  const [activeLine, setActiveLine] = useState(1);
+  const {
+    graphData: g,
+    activeFile,
+    activeLine = 1,
+    selectedNodeId,
+    navigateToLocation,
+  } = useGraph();
+  const file = activeFile || Object.keys(g.files)[0],
+    sourceCode = (g.files[file] || "").split(/\r?\n/);
+  const ids = new Set(g.nodes.map((n) => n.id));
+  const edges = g.edges
+    .filter((e) => !e.uncertain && ids.has(e.source) && ids.has(e.target))
+    .map((e) => [e.source, e.target]);
+  const nodes = g.nodes.map((n, i) => ({
+    ...n,
+    x: i % 2 ? 72 : 26,
+    y:
+      12 +
+      (Math.floor(i / 2) * 75) / Math.max(1, Math.ceil(g.nodes.length / 2) - 1),
+    lines: n.start_line + "–" + n.end_line,
+    desc: n.file,
+    type: n.kind.toUpperCase(),
+    color: "violet",
+    calls: edges.filter(([from]) => from === n.id).map(([, to]) => to),
+  }));
+  const current = nodes.find(
+    (n) => n.id === selectedNodeId && n.file === file,
+  ) ||
+    nodes.find(
+      (n) =>
+        n.file === file &&
+        activeLine >= n.start_line &&
+        activeLine <= n.end_line,
+    ) || { calls: [], label: "No symbol", lines: "—", type: "—" };
+  const selected = current.id;
+  const [split, setSplit] = useState(
+    Boolean(selectedNodeId || (activeFile && activeLine > 1)),
+  );
+  const [mode, setMode] = useState("");
+  const replay=useGraphPlayback(g,mode==="Replay",navigateToLocation);
+  function playGraph(){if(mode==="Replay")replay.toggle();else{setSearch("");replay.start(selected);setMode("Replay")}}
+  const impact = analyzeImpact(g, selected);
+  const findings = useMemo(
+    () =>
+      mode === "Detective"
+        ? Object.entries(g.files).flatMap(([f, s]) =>
+            analyzeCodeIssues(f, s, g),
+          )
+        : [],
+    [g, mode],
+  );
+  const issuesFor = (n) =>
+    findings.filter(
+      (i) =>
+        i.file === n.file && i.line >= n.start_line && i.line <= n.end_line,
+    );
+  function jump(f, l, id) {
+    navigateToLocation(f, l, id);
+    setMode("Source");
+  }
+  const lineRef = useRef(null);
+  useEffect(() => {
+    lineRef.current?.scrollIntoView({ block: "nearest" });
+  }, [file, activeLine, split]);
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
 
-  const current = nodes.find(n => n.id === selected);
-
-  const visibleNodes = nodes.filter(n =>
-    n.label.toLowerCase().includes(search.toLowerCase())
+  const visibleNodes = nodes.filter((n) =>
+    n.label.toLowerCase().includes(search.toLowerCase()),
   );
 
   const selectNode = (node) => {
-    setSelected(node.id);
-    setActiveLine(Number(node.lines.split("–")[0]));
+    navigateToLocation(node.file, node.start_line, node.id);
   };
-
-  const isConnected = (from, to) =>
-    selected === from || selected === to;
 
   return (
     <div className="explorer-page">
-
       <div className="explorer-heading">
         <div>
           <div className="explorer-eyebrow">
             <span className="eyebrow-pulse" />
             TRACEVERSE / CODE INTELLIGENCE
           </div>
-          <h1>Code <span>Explorer.</span></h1>
-          <p>See the structure behind every function. Explore how your code thinks.</p>
+          <h1>
+            Code <span>Explorer.</span>
+          </h1>
+          <p>
+            See the structure behind every function. Explore how your code
+            thinks.
+          </p>
         </div>
 
         <button
@@ -140,97 +128,156 @@ export default function CodeExplorer() {
 
       <div className="explorer-stats">
         <div className="explorer-stat">
-          <div className="stat-icon violet"><Braces size={16} /></div>
-          <div><span>FUNCTIONS</span><strong>05</strong></div>
+          <div className="stat-icon violet">
+            <Braces size={16} />
+          </div>
+          <div>
+            <span>FUNCTIONS</span>
+            <strong>{nodes.length}</strong>
+          </div>
         </div>
         <div className="explorer-stat">
-          <div className="stat-icon cyan"><Network size={16} /></div>
-          <div><span>CONNECTIONS</span><strong>04</strong></div>
+          <div className="stat-icon cyan">
+            <Network size={16} />
+          </div>
+          <div>
+            <span>CONNECTIONS</span>
+            <strong>{edges.length}</strong>
+          </div>
         </div>
         <div className="explorer-stat">
-          <div className="stat-icon pink"><Activity size={16} /></div>
-          <div><span>ACTIVE SYMBOL</span><strong>{current.id}</strong></div>
+          <div className="stat-icon pink">
+            <Activity size={16} />
+          </div>
+          <div>
+            <span>ACTIVE SYMBOL</span>
+            <strong>{current.label}</strong>
+          </div>
         </div>
         <div className="explorer-stat status-stat">
-          <div className="stat-icon green"><Scan size={16} /></div>
-          <div><span>WORKSPACE</span><strong>Sample project</strong></div>
+          <div className="stat-icon green">
+            <Scan size={16} />
+          </div>
+          <div>
+            <span>WORKSPACE</span>
+            <strong>{g.project.name}</strong>
+          </div>
         </div>
       </div>
 
       <div className="explorer-toolbar">
         <div className="file-breadcrumb">
-          <div className="file-icon"><FileCode2 size={15} /></div>
-          <span>e-commerce-api</span>
+          <div className="file-icon">
+            <FileCode2 size={15} />
+          </div>
+          <span>{g.project.name}</span>
           <ChevronRight size={13} />
-          <strong>main.py</strong>
+          <select
+            aria-label="Explorer file"
+            value={file}
+            onChange={(e) => navigateToLocation(e.target.value, 1)}
+          >
+            {Object.keys(g.files).map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </select>
         </div>
         <div className="toolbar-right">
-          <span className="python-label">PYTHON 3.12</span>
-          <span className="parsed-label"><span /> SAMPLE GRAPH</span>
+          <span className="python-label">{g.project.language}</span>
+          <span className="parsed-label">
+            <span /> PARSED GRAPH
+          </span>
         </div>
       </div>
 
-      <div className="explorer-workspace">
-
-        <section className="code-panel">
-          <div className="panel-title">
-            <div>
-              <Code2 size={16} />
-              <strong>Source Code</strong>
-              <span className="panel-subtitle">/ main.py</span>
-            </div>
-            <span className="editor-indicator"><span /> EDITOR</span>
-          </div>
-
-          <div className="editor-tabs">
-            <div className="editor-tab active-tab">
-              <span className="python-tab-dot">Py</span>
-              main.py
-              <CircleDot size={9} />
-            </div>
-            <div className="editor-tab muted-tab">+</div>
-          </div>
-
-          <div className="code-content">
-            <div className="code-minimap">
-              {sourceCode.map((line, i) => (
-                <div
-                  key={i}
-                  className={`minimap-line ${activeLine === i + 1 ? "minimap-active" : ""}`}
-                  style={{ width: `${Math.max(12, Math.min(90, line.length * 2.5))}%` }}
-                />
-              ))}
+      <div className="studio-tabs">
+        {["Focus Graph", "Split View"].map((m, i) => (
+          <button
+            aria-pressed={split === Boolean(i)}
+            key={m}
+            onClick={() => setSplit(Boolean(i))}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+      <div
+        className="explorer-workspace"
+        style={split ? undefined : { gridTemplateColumns: "1fr" }}
+      >
+        {split && (
+          <section className="code-panel">
+            <div className="panel-title">
+              <div>
+                <Code2 size={16} />
+                <strong>Source Code</strong>
+                <span className="panel-subtitle">/ {file}</span>
+              </div>
+              <span className="editor-indicator">
+                <span /> EDITOR
+              </span>
             </div>
 
-            <div className="code-lines">
-              {sourceCode.map((line, i) => {
-                const lineNumber = i + 1;
-                const selectedLines = current.lines.split("–").map(Number);
-                const highlighted =
-                  lineNumber >= selectedLines[0] &&
-                  lineNumber <= selectedLines[1];
+            <div className="editor-tabs">
+              <div className="editor-tab active-tab">
+                <span className="python-tab-dot">{file?.split(".").pop()}</span>
+                {file}
+                <CircleDot size={9} />
+              </div>
+              <div className="editor-tab muted-tab">+</div>
+            </div>
 
-                return (
+            <div className="code-content">
+              <div className="code-minimap">
+                {sourceCode.map((line, i) => (
                   <div
                     key={i}
-                    className={`code-line ${highlighted ? "selected-code-line" : ""} ${activeLine === lineNumber ? "active-code-line" : ""}`}
-                    onClick={() => setActiveLine(lineNumber)}
-                  >
-                    <span className="line-number">{String(lineNumber).padStart(2, "0")}</span>
-                    <code>{line || " "}</code>
-                    {activeLine === lineNumber && <span className="line-marker" />}
-                  </div>
-                );
-              })}
+                    className={`minimap-line ${activeLine === i + 1 ? "minimap-active" : ""}`}
+                    style={{
+                      width: `${Math.max(12, Math.min(90, line.length * 2.5))}%`,
+                    }}
+                  />
+                ))}
+              </div>
+
+              <div className="code-lines">
+                {sourceCode.map((line, i) => {
+                  const lineNumber = i + 1;
+                  const selectedLines = current.lines.split("–").map(Number);
+                  const highlighted =
+                    lineNumber >= selectedLines[0] &&
+                    lineNumber <= selectedLines[1];
+
+                  return (
+                    <div
+                      key={i}
+                      className={`code-line ${highlighted ? "selected-code-line" : ""} ${activeLine === lineNumber ? "active-code-line" : ""}`}
+                      ref={activeLine === lineNumber ? lineRef : null}
+                      onClick={() => navigateToLocation(file, lineNumber)}
+                    >
+                      <span className="line-number">
+                        {String(lineNumber).padStart(2, "0")}
+                      </span>
+                      <code>{line || " "}</code>
+                      {activeLine === lineNumber && (
+                        <span className="line-marker" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          <div className="code-footer">
-            <span><CircleDot size={10} /> Python</span>
-            <span>19 lines <i /> UTF-8 <i /> LF</span>
-          </div>
-        </section>
-
+            <div className="code-footer">
+              <span>
+                <CircleDot size={10} /> {g.project.language}
+              </span>
+              <span>
+                {sourceCode.length} lines <i /> UTF-8 <i /> LF
+              </span>
+            </div>
+          </section>
+        )}
         <section className="graph-panel">
           <div className="panel-title graph-title">
             <div>
@@ -238,7 +285,9 @@ export default function CodeExplorer() {
               <strong>Dependency Graph</strong>
               <span className="live-tag">LIVE VIEW</span>
             </div>
-            <span className="graph-count">01 / 05 SELECTED</span>
+            <span className="graph-count">
+              {selected ? 1 : 0} / {nodes.length} SELECTED
+            </span>
           </div>
 
           <div className="graph-toolbar">
@@ -247,73 +296,79 @@ export default function CodeExplorer() {
               <input
                 placeholder="Search functions..."
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={(e) => setSearch(e.target.value)}
               />
               <span>/</span>
             </div>
-            <div className="graph-toolbar-icon"><Eye size={14} /></div>
-          </div>
-
-          <div className="graph-canvas">
-            <div className="graph-orbit orbit-one" />
-            <div className="graph-orbit orbit-two" />
-            <div className="graph-glow" />
-
-            <svg className="graph-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
-              {edges.map(([from, to]) => {
-                const a = nodes.find(n => n.id === from);
-                const b = nodes.find(n => n.id === to);
-                const connected = isConnected(from, to);
-
-                return (
-                  <g key={`${from}-${to}`}>
-                    <path
-                      d={`M ${a.x} ${a.y + 8} C ${a.x} ${a.y + 20}, ${b.x} ${b.y - 15}, ${b.x} ${b.y}`}
-                      className={connected ? "edge-active" : "edge"}
-                    />
-                    {connected && (
-                      <path
-                        d={`M ${a.x} ${a.y + 8} C ${a.x} ${a.y + 20}, ${b.x} ${b.y - 15}, ${b.x} ${b.y}`}
-                        className="edge-pulse"
-                      />
-                    )}
-                  </g>
-                );
-              })}
-            </svg>
-
-            {visibleNodes.map(node => (
-              <button
-                key={node.id}
-                className={`graph-node node-${node.color} ${selected === node.id ? "node-selected" : ""}`}
-                style={{ left: `${node.x}%`, top: `${node.y}%` }}
-                onClick={() => selectNode(node)}
-              >
-                <span className="node-topline">
-                  <GitBranch size={12} />
-                  <span>{node.type}</span>
-                  <span className="node-status" />
-                </span>
-                <strong>{node.label}</strong>
-                <span className="node-lines">LINES {node.lines}</span>
-              </button>
-            ))}
-
-            {visibleNodes.length === 0 && (
-              <p className="empty-graph">No matching functions found.</p>
-            )}
-
-            <div className="graph-legend">
-              <span><i className="legend-selected" /> Selected</span>
-              <span><i className="legend-connected" /> Connected</span>
-              <span><i className="legend-muted" /> Other</span>
+            <button className="replay-launch" disabled={!replay.entries.length} onClick={playGraph}>{replay.playing?"Pause":"Play Graph"}</button><div className="graph-toolbar-icon">
+              <Eye size={14} />
             </div>
-            <div className="canvas-coordinates">GRAPH / 001</div>
           </div>
 
+          <StudioGraph
+            nodes={mode==="Replay"?nodes:visibleNodes}
+            traversedEdges={mode==="Replay"?replay.edges:undefined}
+            edges={g.edges}
+            selected={selected}
+            onSelect={(n) => {
+              if(mode==="Replay"){replay.start(n.id);return}selectNode(n);
+              setMode(mode || "Source");
+            }}
+            decorations={Object.fromEntries(
+              nodes.map((n) => [
+                n.id,
+                {
+                  dim: mode==="Replay"?!replay.visited.has(n.id):
+                    mode === "Blast Radius" &&
+                    n.id !== selected &&
+                    !impact.affected.includes(n.id),
+                  pulse: mode==="Replay"?replay.visited.has(n.id):
+                    mode === "Blast Radius" &&
+                    (n.id === selected || impact.affected.includes(n.id)),
+                  badge: mode==="Replay"&&replay.step?.node===n.id?replay.step.event:issuesFor(n)[0]?.type,
+                },
+              ]),
+            )}
+          >
+            <nav className="studio-dock">
+              {["Source", "Blast Radius", "Detective", "Ask AI","Replay"].map((m) => (
+                <button
+                  key={m}
+                  aria-pressed={m === mode}
+                  onClick={() => {
+                    if(m==="Replay"){playGraph();return}
+                    if (!selected && nodes.length) selectNode(nodes[0]);
+                    setMode(m);
+                  }}
+                >
+                  {m}
+                </button>
+              ))}
+            </nav>
+            <ExplorerOverlay replay={replay}
+              mode={mode}
+              node={current}
+              g={g}
+              impact={impact}
+              issues={issuesFor(current)}
+              switchMode={setMode}
+              split={async () => {
+                if (document.fullscreenElement) await document.exitFullscreen();
+                setSplit(true);
+                if(mode==="Replay")replay.move(replay.index);else setMode("");
+              }}
+              jump={jump}
+              line={activeLine}
+            />
+          </StudioGraph>
           <div className="node-details">
             <div className="details-heading">
-              <div><span className="details-icon"><GitBranch size={13} /></span> FUNCTION INTELLIGENCE</div>
+              <div>
+                <span className="details-icon">
+                  <GitBranch size={13} />
+                </span>{" "}
+                FUNCTION INTELLIGENCE
+              </div>
               <span className="symbol-tag">SYMBOL · {current.type}</span>
             </div>
 
@@ -322,7 +377,9 @@ export default function CodeExplorer() {
                 <h3>{current.label}</h3>
                 <p>{current.desc}</p>
               </div>
-              <span className="function-number">#{String(nodes.indexOf(current) + 1).padStart(2, "0")}</span>
+              <span className="function-number">
+                #{String(nodes.indexOf(current) + 1).padStart(2, "0")}
+              </span>
             </div>
 
             <div className="detail-meta">
@@ -340,50 +397,53 @@ export default function CodeExplorer() {
               </div>
             </div>
 
-            
-<div className="calls-list">
-  <span>CONNECTED FUNCTIONS</span>
-  <div className="calls-items">
-    {[
-      ...current.calls,
-      ...nodes
-        .filter(node => node.calls.includes(current.id))
-        .map(node => node.id)
-    ].filter((id, index, arr) => arr.indexOf(id) === index).length ? (
-      [
-        ...current.calls,
-        ...nodes
-          .filter(node => node.calls.includes(current.id))
-          .map(node => node.id)
-      ]
-        .filter((id, index, arr) => arr.indexOf(id) === index)
-        .map(id => {
-          const target = nodes.find(node => node.id === id);
+            <div className="calls-list">
+              <span>CONNECTED FUNCTIONS</span>
+              <div className="calls-items">
+                {[
+                  ...current.calls,
+                  ...nodes
+                    .filter((node) => node.calls.includes(current.id))
+                    .map((node) => node.id),
+                ].filter((id, index, arr) => arr.indexOf(id) === index)
+                  .length ? (
+                  [
+                    ...current.calls,
+                    ...nodes
+                      .filter((node) => node.calls.includes(current.id))
+                      .map((node) => node.id),
+                  ]
+                    .filter((id, index, arr) => arr.indexOf(id) === index)
+                    .map((id) => {
+                      const target = nodes.find((node) => node.id === id);
 
-          return (
-            <button
-              key={id}
-              className="connection-button"
-              onClick={() => selectNode(target)}
-            >
-              <ArrowRight size={11} />
-              {target.label}
-            </button>
-          );
-        })
-    ) : (
-      <p>No connected functions detected.</p>
-    )}
-  </div>
-</div>
-
+                      return (
+                        <button
+                          key={id}
+                          className="connection-button"
+                          onClick={() => selectNode(target)}
+                        >
+                          <ArrowRight size={11} />
+                          {target.label}
+                        </button>
+                      );
+                    })
+                ) : (
+                  <p>No connected functions detected.</p>
+                )}
+              </div>
+            </div>
 
             {showAll && (
               <div className="insight-note">
                 <Sparkles size={14} />
                 <div>
                   <strong>Structure insight</strong>
-                  <p>This sample function has {current.calls.length} outgoing connection{current.calls.length === 1 ? "" : "s"}. Select another node to inspect its relationships.</p>
+                  <p>
+                    This function has {current.calls.length} outgoing connection
+                    {current.calls.length === 1 ? "" : "s"}. Select another node
+                    to inspect its relationships.
+                  </p>
                 </div>
               </div>
             )}
@@ -392,8 +452,14 @@ export default function CodeExplorer() {
       </div>
 
       <div className="explorer-bottom">
-        <div><span className="bottom-dot" /> Sample workspace active <span className="bottom-divider">/</span> 5 symbols mapped</div>
-        <span>TRACEVERSE <i>✳</i> CODE INTELLIGENCE ENGINE</span>
+        <div>
+          <span className="bottom-dot" /> {g.project.name}{" "}
+          <span className="bottom-divider">/</span> {nodes.length} symbols
+          mapped
+        </div>
+        <span>
+          TRACEVERSE <i>✳</i> CODE INTELLIGENCE ENGINE
+        </span>
       </div>
     </div>
   );
