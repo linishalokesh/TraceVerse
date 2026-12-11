@@ -68,14 +68,35 @@ export default function StudioGraph({
       });
   }, [selected]);
   const columns = Math.max(1, Math.ceil(Math.sqrt(nodes.length))),
-    width = columns * 230 + 60,
-    height = Math.max(310, Math.ceil(nodes.length / columns) * 110 + 60);
+    colGap = 280,
+    rowGap = 148,
+    padX = 48,
+    padY = 36,
+    width = columns * colGap + padX,
+    height = Math.max(360, Math.ceil(nodes.length / columns) * rowGap + padY * 2);
   const pos = new Map(
     nodes.map((n, i) => [
       n.id,
-      { x: 35 + (i % columns) * 230, y: 35 + Math.floor(i / columns) * 110 },
+      {
+        x: padX + (i % columns) * colGap,
+        y: padY + Math.floor(i / columns) * rowGap,
+      },
     ]),
   );
+  function edgePath(a, b) {
+    if (a.x === b.x && a.y === b.y) {
+      return `M${a.x + 180} ${a.y + 18} C${a.x + 224} ${a.y + 6},${a.x + 224} ${a.y + 52},${a.x + 180} ${a.y + 42}`;
+    }
+    if (Math.abs(a.y - b.y) < 30) {
+      return a.x < b.x
+        ? `M${a.x + 180} ${a.y + 29} C${a.x + 216} ${a.y + 29},${b.x - 36} ${b.y + 29},${b.x} ${b.y + 29}`
+        : `M${a.x} ${a.y + 29} C${a.x - 36} ${a.y + 29},${b.x + 216} ${b.y + 29},${b.x + 180} ${b.y + 29}`;
+    }
+    if (b.y >= a.y + 30) {
+      return `M${a.x + 90} ${a.y + 58} C${a.x + 90} ${a.y + 102},${b.x + 90} ${b.y - 44},${b.x + 90} ${b.y}`;
+    }
+    return `M${a.x + 90} ${a.y} C${a.x + 90} ${a.y - 44},${b.x + 90} ${b.y + 102},${b.x + 90} ${b.y + 58}`;
+  }
   return (
     <div ref={stage} className="studio-stage">
       <div className="studio-controls">
@@ -149,9 +170,6 @@ export default function StudioGraph({
                 const a = pos.get(e.source),
                   b = pos.get(e.target);
                 if (!a || !b) return null;
-                const x = a.x + 90,
-                  y = a.y + 58,
-                  z = b.x + 90;
                 const edgeActive = traversedEdges
                   ? traversedEdges.has(e.id)
                   : decorations[e.source]?.pulse &&
@@ -160,7 +178,7 @@ export default function StudioGraph({
                   <path
                     key={i}
                     className={edgeActive ? "studio-pulse" : ""}
-                    d={`M${x} ${y} C${x} ${y + 40},${z} ${b.y - 35},${z} ${b.y}`}
+                    d={edgePath(a, b)}
                     stroke={edgeActive ? "#efb86b" : "#af8958"}
                     strokeWidth={edgeActive ? "2.8" : "2"}
                     fill="none"
