@@ -31,7 +31,8 @@ export default function CodeCity({ g, onSelect }) {
     scene.fog=new THREE.FogExp2(0x050811,.12/extent);
     const grid=new THREE.GridHelper(extent*2,Math.min(160,Math.ceil(extent*2)),0x244a76,0x14243e);grid.position.y=-.16;scene.add(grid);
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(extent*2,extent*2),new THREE.MeshBasicMaterial({color:0x080e1c}));ground.rotation.x=-Math.PI/2;ground.position.y=-.2;scene.add(ground);
-    const buildings=[], positions=new Map(), degree=new Map(), districts=new Map();
+    const buildings=[], positions=new Map(), degree=new Map(), districts=new Map(), labels=[];
+    function label(text,x,y,z,color,detail){const c=document.createElement("canvas");c.width=768;c.height=96;const p=c.getContext("2d");p.font="32px monospace";p.textAlign="center";p.fillStyle="#080e1c";p.fillRect(0,12,768,72);p.fillStyle="#"+color.toString(16).padStart(6,"0");p.fillText(text,384,59,744);const map=new THREE.CanvasTexture(c);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false}));sprite.position.set(x,y,z);sprite.scale.set(detail?5:Math.min(stride,12),detail?.625:1.25,1);scene.add(sprite);labels.push({sprite,detail});}
     for(const e of g.edges) if(e.target&&!e.uncertain) for(const id of [e.source,e.target]) degree.set(id,(degree.get(id)||0)+1);
     const geometry=new THREE.BoxGeometry(1,1,1), outline=new THREE.EdgesGeometry(geometry);
     function tower(w,h,d,x,y,z,color,node){
@@ -50,6 +51,7 @@ export default function CodeCity({ g, onSelect }) {
       if(!districts.has(dir))districts.set(dir,palette[districts.size%palette.length]);
       const color=districts.get(dir), x=((i%cols)+.5-cols/2)*stride,z=(Math.floor(i/cols)+.5-cols/2)*stride;
       tower(stride-.8,.15,stride-.8,x,0,z,color);
+      label(f,x,.7,z+stride/2-.5,color,false);
       const local=groups.get(f),side=Math.max(1,Math.ceil(Math.sqrt(local.length)));
       local.forEach((n,j)=>{
         const h=1.2+Math.log2(1+(n.metrics?.loc||1))*1.3, w=.65+Math.min(.8,(degree.get(n.id)||0)*.08);
@@ -57,6 +59,7 @@ export default function CodeCity({ g, onSelect }) {
         const c=n.nodeType?0xffc45c:color;
         const mesh=tower(w,h,w,px,h/2+.1,pz,c,n);
         positions.set(n.id,new THREE.Vector3(px,h+.15,pz));
+        label(n.label,px,h+.85,pz,c,true);
         const bands=Math.min(10,Math.floor(h));
         for(let k=1;k<bands;k++){
           const band=new THREE.LineSegments(outline,new THREE.LineBasicMaterial({color:c,transparent:true,opacity:.24}));
@@ -85,14 +88,15 @@ export default function CodeCity({ g, onSelect }) {
     function hit(e){const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(pointer,camera);return ray.intersectObjects(buildings,false)[0]?.object.userData.node;}
     canvas.onpointermove=e=>{const n=hit(e);tip(n||null);canvas.style.cursor=n?"pointer":"grab";};canvas.onpointerleave=()=>tip(null);
     let down;canvas.onpointerdown=e=>{down=[e.clientX,e.clientY];};canvas.onclick=e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){const n=hit(e);if(n)selectRef.current(n);}};
-    let frame;function animate(t){frame=requestAnimationFrame(animate);controls.update();if(layer.visible){particles.forEach((curve,i)=>curve.getPoint((t*.0003+i*.618)%1).toArray(pulseData,i*3));pulseGeo.attributes.position.needsUpdate=true;}renderer.render(scene,camera);}frame=requestAnimationFrame(animate);
-    return()=>{cancelAnimationFrame(frame);resize.disconnect();controls.dispose();const disposed=new Set();scene.traverse(o=>{for(const resource of [o.geometry,o.material])if(resource&&!disposed.has(resource)){resource.dispose();disposed.add(resource);}});glowTexture.dispose();renderer.dispose();canvas.remove();linkLayer.current=null;reset.current=null;};
+    let frame;function animate(t){frame=requestAnimationFrame(animate);controls.update();for(const {sprite,detail} of labels) sprite.visible=!detail||camera.position.distanceTo(sprite.position)<Math.min(35,stride*2.5);if(layer.visible){particles.forEach((curve,i)=>curve.getPoint((t*.0003+i*.618)%1).toArray(pulseData,i*3));pulseGeo.attributes.position.needsUpdate=true;}renderer.render(scene,camera);}frame=requestAnimationFrame(animate);
+    return()=>{cancelAnimationFrame(frame);resize.disconnect();controls.dispose();const disposed=new Set();scene.traverse(o=>{for(const resource of [o.geometry,o.material])if(resource&&!disposed.has(resource)){resource.map?.dispose();resource.dispose();disposed.add(resource);}});glowTexture.dispose();renderer.dispose();canvas.remove();linkLayer.current=null;reset.current=null;};
   },[g]);
   return <div className="city-frame" style={{background:"#050811",border:"1px solid #26334b",borderRadius:8,overflow:"hidden"}}>
     <div style={{display:"flex",flexWrap:"wrap",gap:14,alignItems:"center",padding:"12px 16px",color:"#b6c9e4",fontSize:12}}>
       <strong style={{color:"#79eaff"}}>CODE CITY / 3D</strong><span>{Object.keys(g.files).length} districts · {g.nodes.length} symbols · {g.edges.filter(e=>e.target&&!e.uncertain).length} resolved links</span>
       <button aria-pressed={links} onClick={()=>setLinks(v=>!v)}>{links?"Hide":"Show"} links</button><button onClick={()=>reset.current?.()}>Reset camera</button>
     </div>
+    <div style={{display:"flex",flexWrap:"wrap",gap:12,padding:"0 16px 10px",fontSize:11,color:"#b6c9e4"}}>{[...new Set(Object.keys(g.files).sort().map(f=>f.split("/").slice(0,-1).join("/")||"root"))].map((dir,i)=><span key={dir}><span style={{color:"#"+palette[i%palette.length].toString(16).padStart(6,"0")}}>● </span>{dir}</span>)}<span style={{color:"#ffc45c"}}>● System nodes</span></div>
     <div ref={host} style={{width:"100%",minHeight:480}}/>
     <output style={{display:"block",padding:"12px 16px",color:"#a9bfdc",fontSize:12}}>{hover?hover.label+" · "+hover.file+":"+hover.start_line+" · Complexity "+(hover.metrics?.complexity??"—"):"Tower height = source lines · Width = connectivity · Color = directory · Drag to orbit · Click to inspect"}</output>
   </div>;
