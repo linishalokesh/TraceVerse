@@ -86,9 +86,9 @@ export default function CodeCity({ g, onSelect }) {
           h,
           w,
           (n.metrics?.complexity || 1) > 4
-            ? "#ff8994"
+            ? "#d99a9e"
             : (n.metrics?.complexity || 1) > 1
-              ? "#ef4655"
+              ? "#c47b82"
               : "#a0a0a8",
           x + ((j % side) - (side - 1) / 2) * 2,
           h / 2 + 0.1,
