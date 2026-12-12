@@ -96,7 +96,7 @@
   position: absolute;
   right: 4px;
   top: 1px;
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 10px;
 }
 .studio-pulse {
@@ -188,11 +188,11 @@
   color: #e4e4e9;
 }
 .studio-overlay b {
-  color: #ff8490;
+  color: #d99a9e;
 }
 .studio-overlay code.current,
 .studio-columns code.current {
-  background: #402128;
+  background: #38272b;
 }
 .studio-columns,
 .dna-metrics {
@@ -205,7 +205,7 @@
 .dna-metrics > div {
   padding: 18px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
   min-width: 0;
 }
 .dna-metrics strong {
@@ -245,7 +245,7 @@
   position: absolute;
   top: 100%;
   left: 0;
-  background: white;
+  background: var(--surface);
   z-index: 20;
   box-shadow: 0 8px 24px #0002;
   min-width: 240px;
@@ -254,9 +254,35 @@
   width: 100%;
   text-align: left;
   padding: 7px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 .graph-toolbar .replay-launch{background: var(--amber);color: var(--ink);padding:7px 12px;border: 0;border-radius: 4px;font-weight:700;cursor:pointer}.replay-inspector{display:grid;gap:6px}.replay-inspector select{max-width:100%}.replay-inspector output{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:11px var(--mono)}.replay-inspector p,.replay-inspector pre{margin:3px 0}
 
-.studio-page h1{font-size:32px;letter-spacing:-.04em}.studio-page [aria-pressed="true"],.studio-tabs [aria-pressed="true"],.studio-stage [aria-pressed="true"]{background:#402128;color:#ff9ba4;border-color:#a33c49}.studio-page select,.repo-tools input{background:#17171a;color:var(--ink);border-radius:5px}.studio-columns article,.dna-metrics>div{border-radius:6px}.studio-results{background:#202024;color:var(--ink)}.studio-results button{background:#202024;color:var(--ink)}
+.studio-page h1{font-size:32px;letter-spacing:-.04em}.studio-page [aria-pressed="true"],.studio-tabs [aria-pressed="true"],.studio-stage [aria-pressed="true"]{background:#38272b;color:#d99a9e;border-color:#89565e}.studio-page select,.repo-tools input{background:#17171a;color:var(--ink);border-radius:5px}.studio-columns article,.dna-metrics>div{border-radius:6px}.studio-results{background:#202024;color:var(--ink)}.studio-results button{background:#202024;color:var(--ink)}
+
+/* Shared analysis surfaces: explicit foreground and background pairs. */
+.studio-page { font-size: 14px; }
+.studio-page header { margin-bottom: 24px; padding-bottom: 16px; }
+.studio-page h1 { font-size: 30px; margin: 8px 0 0; }
+.studio-page > label { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 13px; }
+.studio-page select { appearance: none; background: var(--surface); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23a0a0a8' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding: 9px 34px 9px 12px; min-height: 36px; color: var(--ink); font: 12px var(--mono); }
+.studio-columns { align-items: start; grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr)); gap: 16px; }
+.studio-columns article,.dna-metrics > div { background: var(--surface); color: var(--ink); border: 1px solid var(--line); padding: 20px; border-radius: 7px; }
+.studio-columns article h2,.studio-columns article h3 { font-size: 15px; font-weight: 600; margin: 0 0 14px; letter-spacing: -.015em; }
+.studio-columns article h3:not(:first-child) { margin-top: 20px; }
+.studio-columns article p { color: var(--muted); line-height: 1.6; margin: 10px 0; }
+.studio-columns article pre { background: var(--paper); border: 1px solid var(--line); padding: 14px; font: 12px/1.65 var(--mono); }
+.studio-page .studio-row { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; align-items: center; padding: 12px 2px; font: 12px var(--mono); overflow-wrap: anywhere; }
+.studio-page .studio-row:hover { background: var(--raised); color: var(--accent); }
+.studio-row small { text-align: right; overflow-wrap: anywhere; font-size: 11px; }
+.dna-metrics { grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); }
+.dna-metrics strong { font: 400 30px var(--mono); margin-top: 10px; }
+.studio-tabs button { background: var(--surface); min-height: 34px; font-size: 12px; }
+.studio-tabs button:hover:not(:disabled) { background: var(--raised); border-color: var(--accent); }
+.replay-page .studio-tabs button:first-child { background: var(--accent); color: #151517; font-weight: 650; }
+.impact-summary { display:flex; align-items:baseline; flex-wrap:wrap; gap:12px; margin:24px 0 0; }
+.impact-summary h2 { font-size: 20px; margin:0; }
+.impact-summary p { color:var(--muted); margin:0; }
+.impact-summary[data-risk="high"] h2 { color:var(--accent); }
+.studio-results { max-height: 340px; overflow:auto; }
