@@ -459,11 +459,11 @@ function Workspace({ active, setActive }) {
         </div>
 
         <div className="nav-container">
-          {navigation.map((group) => (
+          {navigation.map((group, groupIndex) => (
             <div className="nav-group" key={group.title}>
-              <p className="nav-heading">{group.title}</p>
+              <p className="nav-heading"><span className="nav-section-index" aria-hidden="true">{String(groupIndex + 1).padStart(2, "0")}</span>{group.title}</p>
 
-              {group.items.map(({ name, icon: Icon }) => (
+              {group.items.map(({ name, icon: Icon }, itemIndex) => (
                 <button
                   key={name}
                   className={`nav-item ${active === name ? "active" : ""}`}
@@ -472,8 +472,9 @@ function Workspace({ active, setActive }) {
                   title={name}
                   onClick={() => handleNavigation(name)}
                 >
-                  <Icon size={18} />
+                  <Icon size={16} />
                   <span>{name}</span>
+                  <span className="nav-item-index" aria-hidden="true">{String(itemIndex + 1).padStart(2, "0")}</span>
 
                 </button>
               ))}
