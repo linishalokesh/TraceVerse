@@ -1,0 +1,317 @@
+/* =========================================
+   TRACEVERSE - 3D EXECUTION REPLAY
+   ========================================= */
+
+.city-execution-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 18px;
+  margin: 14px 0;
+  color: var(--ink);
+  font-family: var(--display);
+  min-width: 0;
+}
+
+/* HEADER */
+
+.city-execution-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.city-execution-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.city-execution-heading h3 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0;
+}
+
+.city-execution-heading svg {
+  color: var(--accent);
+  stroke-width: 1.6;
+}
+
+.city-execution-heading > span {
+  background: var(--amber-light);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  padding: 6px 10px;
+  border-radius: 5px;
+  font: 10px var(--mono);
+  letter-spacing: 0.04em;
+}
+
+/* CONTROL BAR */
+
+.city-execution-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* DROPDOWNS */
+
+.city-execution-panel select {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--ink);
+  padding: 9px 12px;
+  font: 12px var(--display);
+  cursor: pointer;
+  min-height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  color-scheme: dark;
+  transition: border-color 0.18s;
+}
+
+.city-execution-panel select:hover,
+.city-execution-panel select:focus {
+  border-color: var(--accent);
+}
+
+.city-execution-panel select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.city-execution-panel select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* BUTTONS */
+
+.city-execution-panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 9px 13px;
+  min-height: 36px;
+  font: 500 12px var(--display);
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    color 0.18s;
+}
+
+.city-execution-panel button:hover:not(:disabled) {
+  background: var(--amber-light);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* PRIMARY EXECUTION BUTTON */
+
+.city-execution-controls button:first-of-type {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
+  font-weight: 650;
+}
+
+.city-execution-controls button:first-of-type:hover:not(:disabled) {
+  background: #d18d94;
+  border-color: #d18d94;
+  color: var(--paper);
+}
+
+.city-execution-panel button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.city-execution-panel button svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  stroke-width: 1.8;
+}
+
+.city-execution-panel button:focus-visible,
+.city-execution-panel select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* PROGRESS BAR */
+
+.city-execution-progress {
+  height: 5px;
+  background: var(--raised);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 14px 0;
+}
+
+.city-execution-progress > div {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+/* EXECUTION STATUS */
+
+.city-execution-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font: 11px var(--mono);
+  margin: 10px 0;
+}
+
+/* EXECUTION CONSOLE */
+
+.city-execution-console {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: 5px;
+  padding: 12px 14px;
+  margin-top: 12px;
+  min-height: 44px;
+  color: var(--muted);
+  font: 11px/1.8 var(--mono);
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+}
+
+.city-execution-console svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.city-execution-console strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.city-execution-console code {
+  font-family: var(--mono);
+  color: #e9c2c5;
+}
+
+/* SUCCESS STATE */
+
+.city-execution-success {
+  background: rgba(52, 211, 153, 0.06);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  border-left: 2px solid #34d399;
+  color: #34d399;
+  border-radius: 5px;
+  padding: 11px 13px;
+  margin-top: 12px;
+  font: 12px/1.6 var(--display);
+}
+
+/* FAILURE STATE */
+
+.city-execution-failed {
+  background: rgba(248, 113, 113, 0.06);
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  border-left: 2px solid #f87171;
+  color: #f87171;
+  border-radius: 5px;
+  padding: 11px 13px;
+  margin-top: 12px;
+  font: 12px/1.6 var(--display);
+}
+
+/* FULL WINDOW MODE */
+
+.code-city.city-fullscreen .city-execution-panel,
+.code-city:fullscreen .city-execution-panel {
+  padding: 12px 16px;
+  margin: 8px 0;
+}
+
+.code-city.city-fullscreen .city-execution-heading,
+.code-city:fullscreen .city-execution-heading {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+}
+
+.code-city.city-fullscreen .city-execution-controls,
+.code-city:fullscreen .city-execution-controls {
+  margin-bottom: 10px;
+}
+
+.code-city.city-fullscreen .city-execution-console,
+.code-city:fullscreen .city-execution-console {
+  max-height: 100px;
+  overflow-y: auto;
+}
+
+/* RESPONSIVE LAYOUT */
+
+@media (max-width: 768px) {
+  .city-execution-panel {
+    padding: 14px;
+  }
+
+  .city-execution-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .city-execution-controls select,
+  .city-execution-controls button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .city-execution-heading {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .city-execution-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .city-execution-panel {
+    padding: 12px;
+  }
+
+  .city-execution-status {
+    font-size: 10px;
+  }
+}
+
+/* REDUCED MOTION ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .city-execution-panel button,
+  .city-execution-panel select,
+  .city-execution-progress > div {
+    transition: none;
+  }
+}

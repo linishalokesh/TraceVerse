@@ -27,6 +27,7 @@ const rules = [
   ],
 ];
 export function analyzeCodeIssues(file, code, graph) {
+  if (typeof code !== "string") return [];
   const issues = [],
     lines = code.split(/\r?\n/);
   function add(title, line, fix) {

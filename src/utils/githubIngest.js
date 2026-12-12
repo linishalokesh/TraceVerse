@@ -42,7 +42,9 @@ export async function ingestGitHubRepo(url, api, onProgress) {
           ? "GitHub rate limit or access restriction. Try a local ZIP."
           : r.status === 404
             ? "Repository or branch unavailable. Check the URL and public access."
-            : "GitHub request failed (" + r.status + ").",
+            : r.status === 409
+              ? "This GitHub repository is empty (no commits yet)."
+              : "GitHub request failed (" + r.status + ").",
       );
     return r;
   }

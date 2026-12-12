@@ -17,11 +17,15 @@
     "@lezer/java": "^1.2.4",
     "@lezer/javascript": "^1.5.8",
     "@lezer/python": "^1.1.22",
+    "@monaco-editor/react": "^4.7.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@xyflow/react": "^13.1.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "0.182.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

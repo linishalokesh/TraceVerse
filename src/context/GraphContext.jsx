@@ -1,69 +1,493 @@
-import { useCallback, createContext, useContext, useState, useRef } from "react";
-import { ingestGitHubRepo as fetchRepo } from "../utils/githubIngest";
-import { sampleGraph, sampleProjects } from "../data/sampleGraph";
-import { mergeBackendOrLocalGraph } from "../utils/codeParser";
-const Context = createContext(null);
-// oxlint-disable-next-line react/only-export-components
-export const useGraph = () => useContext(Context);
+import {
+
+  useState,
+  useMemo,
+  useCallback,
+  useRef
+} from "react";
+
+import {
+  ingestGitHubRepo as fetchRepo
+} from "../utils/githubIngest";
+
+import {
+  sampleGraph,
+  sampleProjects
+} from "../data/sampleGraph";
+
+import {
+  mergeBackendOrLocalGraph
+} from "../utils/codeParser";
+
+import {
+  checkBackendHealth, listRepositories, loadLocalRepository, deleteRepository,
+  getRepositoryGraph, fetchRepositoryFile,
+  fetchRepositoryGraph,
+  loadGitRepository,
+  loadZipRepository
+} from "../services/graphService.js";
+
+import {
+  normalizeGraph,
+  extractSourceFiles
+} from "../utils/graphAdapter.js";
+
+import { GraphContext } from "./useGraph";
+
+// Prepare graph for existing frontend components
+
+function prepareGraph(rawGraph, isMock = false) {
+  const normalized = normalizeGraph({
+    ...rawGraph,
+
+    repository: {
+      ...(rawGraph.project || {}),
+      ...(rawGraph.repository || {}),
+      isMock
+    }
+  });
+
+  return {
+    ...normalized,
+
+    files: { ...Object.fromEntries((rawGraph.sourcePaths || []).map(path => [path, undefined])), ...normalized.sourceFiles },
+
+    // Preserve unresolved local-parser edges
+
+    edges: (rawGraph.edges || []).map((edge) => {
+      const originalType =
+        edge.originalType ||
+        edge.type ||
+        edge.kind ||
+        "dependency";
+
+      const types = {
+        calls: "call",
+        imports: "import",
+        inherits: "inheritance"
+      };
+
+      const type = types[originalType] || originalType;
+
+      return {
+        ...edge,
+        originalType,
+        type,
+        kind: type
+      };
+    })
+  };
+}
+
+// Convert graph into visualization format
+
+function adaptGraph(rawGraph, isMock = false) {
+  return normalizeGraph({
+    ...rawGraph,
+
+    repository: {
+      ...(rawGraph.repository || {}),
+      isMock
+    }
+  });
+}
+
+// Check whether backend produced Python symbols
+
+function hasPythonGraph(graph) {
+  return graph.nodes.some(
+    (node) =>
+      node.language?.toLowerCase() === "python" &&
+      ["module", "class", "function", "method"].includes(
+        node.type
+      )
+  );
+}
+
 export function GraphProvider({ children, onNavigate }) {
-  const [graphData, setGraphData] = useState(sampleGraph),
-    [location, setLocation] = useState({});
-  const [parseStatus, setParseStatus] = useState("Sample loaded");
+  const [graphData, setGraphData] = useState(
+    () => prepareGraph(sampleGraph, true)
+  );
+
+  const [location, setLocation] = useState({});
+
+  const [parseStatus, setParseStatus] =
+    useState("Sample loaded");
+
+  const [loading, setLoading] = useState(false);
+
+  const [error, setError] = useState(null);
+
   const revision = useRef(0);
-  async function ingest(loader) {
+
+  // Shared visualization graph
+
+  const graph = useMemo(
+    () =>
+      adaptGraph(
+        graphData,
+        graphData.repository?.isMock === true
+      ),
+    [graphData]
+  );
+
+  // Repository source code
+
+  const sourceFiles = useMemo(
+    () => extractSourceFiles(graph),
+    [graph]
+  );
+
+  // Repository statistics
+
+  const metrics = useMemo(() => ({
+    totalNodes: graph.nodes.length,
+
+    totalEdges: graph.edges.length,
+
+    totalLOC:
+      graph.stats?.total_loc ??
+      Object.values(sourceFiles).reduce(
+        (total, source) =>
+          total + source.split(/\r?\n/).length,
+        0
+      ),
+
+    highComplexity: graph.nodes.filter(
+      (node) => node.complexity > 10
+    ).length,
+
+    totalFolders: new Set(
+      graph.nodes
+        .filter((node) => node.file)
+        .map((node) => node.folder)
+    ).size
+
+  }), [graph, sourceFiles]);
+
+  // Common repository ingestion workflow
+
+  const ingest = useCallback(async (loader) => {
     const request = ++revision.current;
+
+    setLoading(true);
+    setError(null);
+    setParseStatus("Analyzing...");
+
     try {
-      setParseStatus("Analyzing…");
-      const graph = await loader((status) => {
-        if (request === revision.current) setParseStatus(status);
+      const result = await loader((status) => {
+        if (request === revision.current) {
+          setParseStatus(status);
+        }
       });
-      if (request !== revision.current) return;
-      setGraphData(graph);
-      setLocation({ activeFile: Object.keys(graph.files)[0], activeLine: 1 });
+
+      if (request !== revision.current) {
+        return false;
+      }
+
+      const prepared = prepareGraph(result, false);
+
+      // Validate visualization compatibility
+
+      adaptGraph(prepared);
+
+      setGraphData(prepared);
+
+      setLocation({
+        activeFile: Object.keys(prepared.files)[0],
+        activeLine: 1
+      });
+
+      const engine = prepared.repo_id && !prepared.browserParsed
+        ? "Python backend"
+        : "Local parser";
+
       setParseStatus(
-        graph.warnings?.length
-          ? "Parsed with warnings: " + graph.warnings.join("; ")
-          : "Parsed",
+        prepared.warnings?.length
+          ? `${engine}: Parsed with ${prepared.warnings.length} warning(s)`
+          : `${engine}: Parsed successfully`
       );
+
       return true;
-    } catch (error) {
-      if (request === revision.current) setParseStatus(error.message);
+
+    } catch (err) {
+      if (request === revision.current) {
+        setError(err.message);
+        setParseStatus(err.message);
+      }
+
+      return false;
+
+    } finally {
+      if (request === revision.current) {
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  // File, folder and ZIP ingestion
+
+  const ingestFile = useCallback(
+    (input) =>
+      ingest(async (progress) => {
+
+        // Identify a single uploaded file
+
+        const file =
+          input instanceof File
+            ? input
+            : input?.length === 1
+              ? input[0]
+              : null;
+
+        // Use FastAPI for ZIP repositories
+
+        if (
+          file &&
+          file.name.toLowerCase().endsWith(".zip")
+        ) {
+          try {
+            const result = await loadZipRepository(
+              file,
+              progress
+            );
+
+            if (hasPythonGraph(result) || (result.browserParsed && result.nodes.length)) {
+              return result;
+            }
+
+            progress(
+              "No Python symbols found. Using local parser..."
+            );
+
+          } catch (err) {
+            progress(
+              `Backend unavailable or rejected upload: ${err.message}. Using local parser...`
+            );
+          }
+        }
+
+        // Preserve local file/folder and multi-language parsing
+
+        return mergeBackendOrLocalGraph(
+          input,
+          undefined,
+          progress
+        );
+      }),
+    [ingest]
+  );
+
+  // GitHub repository ingestion
+
+  const ingestGitHubRepo = useCallback(
+    (url) =>
+      ingest(async (progress) => {
+
+        try {
+          const result = await loadGitRepository(
+            url,
+            progress
+          );
+
+          if (hasPythonGraph(result) || (result.browserParsed && result.nodes.length)) {
+            return result;
+          }
+
+          progress(
+            "No Python symbols found. Using local parser..."
+          );
+
+        } catch (err) {
+          progress(
+            `Backend request failed: ${err.message}. Using local parser...`
+          );
+        }
+
+        // Preserve Linisha's GitHub ingestion
+
+        return fetchRepo(
+          url,
+          undefined,
+          progress
+        );
+      }),
+    [ingest]
+  );
+
+  // Load existing sample projects
+
+  const loadSampleProject = useCallback((id) => {
+    if (!sampleProjects[id]) {
+      setError("Sample project not found");
+      return;
+    }
+
+    revision.current++;
+
+    setGraphData(
+      prepareGraph(sampleProjects[id], true)
+    );
+
+    setLocation({});
+    setLoading(false);
+    setError(null);
+    setParseStatus("Sample loaded");
+
+  }, []);
+
+  // Direct backend graph loading
+
+  const loadRepository = useCallback(
+    async (endpoint, options = {}) => {
+      let loadedGraph = null;
+
+      const success = await ingest(async () => {
+        loadedGraph = await fetchRepositoryGraph(
+          endpoint,
+          options
+        );
+
+        return loadedGraph;
+      });
+
+      return success ? loadedGraph : null;
+    },
+    [ingest]
+  );
+
+  // Accept graph from external components
+
+  const updateGraph = useCallback((rawGraph) => {
+    try {
+      const prepared = prepareGraph(
+        rawGraph,
+        rawGraph.repository?.isMock === true
+      );
+
+      adaptGraph(
+        prepared,
+        prepared.repository.isMock
+      );
+
+      revision.current++;
+
+      setGraphData(prepared);
+
+      setLocation({
+        activeFile: Object.keys(prepared.files)[0],
+        activeLine: 1
+      });
+
+      setLoading(false);
+      setError(null);
+      setParseStatus("Parsed");
+
+      return true;
+
+    } catch (err) {
+      setError(err.message);
       return false;
     }
-  }
-  const ingestFile = (file) =>
-    ingest((progress) =>
-      mergeBackendOrLocalGraph(file, import.meta.env.VITE_API_URL, progress),
-    );
-  const ingestGitHubRepo = (url) =>
-    ingest((progress) =>
-      fetchRepo(url, import.meta.env.VITE_API_URL, progress),
-    );
-  const loadSampleProject = (id) => {
-    revision.current++;
-    setGraphData(sampleProjects[id]);
-    setLocation({});
-    setParseStatus("Sample loaded");
+  }, []);
+
+  // Restore sample graph
+
+  const resetGraph = useCallback(() => {
+    loadSampleProject("e-commerce-api");
+  }, [loadSampleProject]);
+
+  // Navigate to source code location
+
+  const navigateToLocation = useCallback(
+    (activeFile, activeLine, selectedNodeId) => {
+      setLocation({
+        activeFile,
+        activeLine: activeLine || 1,
+        selectedNodeId
+      });
+
+      onNavigate?.("Studio");
+    },
+    [onNavigate]
+  );
+
+  const openRepository = useCallback(id => ingest(progress => getRepositoryGraph(id, progress)), [ingest]);
+  const analyzeLocal = useCallback(path => ingest(async progress => {
+    const result = await loadLocalRepository(path);
+    return getRepositoryGraph(result.repo_id, progress);
+  }), [ingest]);
+
+  const pending = useRef(new Map());
+  const ensureSource = useCallback(async file => {
+    const id = graphData.repo_id;
+    if (!id || !file || !Object.hasOwn(graphData.files, file) || typeof graphData.files[file] === "string")
+      return graphData.files[file];
+    const key = JSON.stringify([id, file]);
+    if (!pending.current.has(key)) {
+      const request = fetchRepositoryFile(id, file).then(({content}) => {
+        if (typeof content !== "string") throw Error("Missing file content");
+        setGraphData(previous => previous.repo_id !== id ? previous : {
+          ...previous,
+          files: {...previous.files, [file]:content},
+          sourceFiles: {...previous.sourceFiles, [file]:content}
+        });
+        return content;
+      }).catch(() => undefined).finally(() => pending.current.delete(key));
+      pending.current.set(key, request);
+    }
+    return pending.current.get(key);
+  }, [graphData]);
+
+  // Shared application context
+
+  const value = {
+
+    // Linisha's frontend interface
+
+    graphData,
+    setGraphData,
+    ...location,
+
+    checkBackendHealth, listRepositories, loadLocalRepository: analyzeLocal,
+    deleteRepository, openRepository, ensureSource,
+    ingestFile,
+    ingestGitHubRepo,
+    loadSampleProject,
+
+    availableProjects: Object.values(sampleProjects),
+
+    navigateToLocation,
+    parseStatus,
+
+    // Brinda's visualization interface
+
+    graph,
+    sourceFiles,
+    metrics,
+    loading,
+    error,
+
+    isMock: graph.repository?.isMock === true,
+
+    // Backend repository information
+
+    repoId: graph.repo_id,
+
+    analysisEngine: graph.repository?.isMock
+      ? "sample"
+      : graph.repo_id
+        ? "backend"
+        : "local",
+
+    loadRepository,
+    updateGraph,
+    resetGraph
   };
-  const navigateToLocation=useCallback((activeFile, activeLine, selectedNodeId)=>{
-    setLocation({ activeFile, activeLine, selectedNodeId });
-    onNavigate("Code Explorer");
-  },[onNavigate])
+
   return (
-    <Context.Provider
-      value={{
-        graphData,
-        setGraphData,
-        ...location,
-        ingestFile,
-        ingestGitHubRepo,
-        loadSampleProject,
-        availableProjects: Object.values(sampleProjects),
-        navigateToLocation,
-        parseStatus,
-      }}
-    >
+    <GraphContext.Provider value={value}>
       {children}
-    </Context.Provider>
+    </GraphContext.Provider>
   );
 }
