@@ -81,8 +81,6 @@ function Workspace({ panel, openPanel, revision, active, setActive }) {
     ingestFile,
     parseStatus,
     ingestGitHubRepo,
-    loadSampleProject,
-    availableProjects,
     navigateToLocation,
   } = useGraph();
   useEffect(() => { window.scrollTo(0, 0); }, [active]);
@@ -280,13 +278,6 @@ function Workspace({ panel, openPanel, revision, active, setActive }) {
                 
               </div>
             </div>
-          <div className="fixture-pills"><span>Try fixture:</span>
-            {availableProjects.map(({project:{name,language}})=>(
-              <button key={name} aria-label={"Open "+name} onClick={()=>{
-                loadSampleProject(name); setRepo(null); handleNavigation("Studio");
-              }}>{name} · {language.includes("TypeScript")?"TS":language}</button>
-            ))}
-          </div>
         </RepositoryPanel>
         {/* METRICS */}
         <section className="overview-metrics">
