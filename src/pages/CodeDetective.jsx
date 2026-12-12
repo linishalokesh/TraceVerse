@@ -3,15 +3,17 @@ import {
   analyzeCodeIssues,
   generateDetectiveChallenges,
 } from "../utils/detectiveAnalyzer";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import "./CodeDetective.css";
 
 export default function CodeDetective() {
   const { graphData: g, navigateToLocation } = useGraph();
-  const [file, setFile] = useState(Object.keys(g.files)[0]),
+  const [chosenFile, setFile] = useState(Object.keys(g.files)[0]),
     [paste, setPaste] = useState(""),
     [language, setLanguage] = useState("py");
 
+  const file = chosenFile === ":paste" || Object.hasOwn(g.files, chosenFile) ? chosenFile : Object.keys(g.files)[0];
+  const [scope,setScope]=useState("project"), [severity,setSeverity]=useState("All"), [query,setQuery]=useState(""), [reviewed,setReviewed]=useState({}), [hideReviewed,setHideReviewed]=useState(false);
   const custom = file === ":paste",
     source = custom ? paste : g.files[file] || "",
     sampleCode = source.split(/\r?\n/);
@@ -19,14 +21,21 @@ export default function CodeDetective() {
     () => analyzeCodeIssues(custom ? "pasted." + language : file, source, g),
     [file, source, g, language, custom],
   );
+  const projectIssues=useMemo(()=>Object.entries(g.files).flatMap(([f,code])=>analyzeCodeIssues(f,code,g)),[g]);
+  const findings=custom||scope==="file"?issues:projectIssues;
+  const filtered=findings.filter(i=>(severity==="All"||i.type===severity)&&(!hideReviewed||!reviewed[i.id])&&(i.title+" "+i.file+" "+i.description).toLowerCase().includes(query.toLowerCase()));
   const [issueId, setIssueId] = useState(null),
-    selected = issues.find((i) => i.id === issueId) || issues[0],
-    setSelected = (i) => setIssueId(i.id);
+    selected = filtered.find(i=>i.id===issueId)||filtered.find(i=>i.file===file),
+    setSelected = (i) => {setIssueId(i.id);if(!custom)setFile(i.file);};
+  const lineRef=useRef(null);
+  useEffect(()=>{lineRef.current?.scrollIntoView({block:"nearest",inline:"nearest"});},[selected?.id,file]);
+  useEffect(()=>{setReviewed({});setIssueId(null);},[g]);
   const [mode, setMode] = useState("Issue Scanner"),
     [index, next] = useState(0),
     [answers, answer] = useState({}),
     [hint, showHint] = useState(false);
-  const quizzes = useMemo(() => generateDetectiveChallenges(g), [g]),
+  useEffect(()=>{next(0);answer({});showHint(false);},[g]);
+  const quizzes = useMemo(() => mode==="Detective Challenges"?generateDetectiveChallenges(g):[], [g,mode]),
     q = quizzes[index];
   return (
     <div className="detective-page">
@@ -103,30 +112,36 @@ export default function CodeDetective() {
         </article>
       ) : (
         <>
+          <div className="studio-tabs" style={{flexWrap:"wrap",alignItems:"center"}}>
+            {["project","file"].map(v=><button key={v} disabled={custom} aria-pressed={scope===v&&!custom} onClick={()=>{setScope(v);setIssueId(null);}}>{v==="project"?"Entire repository":"Current file"}</button>)}
+            <select aria-label="Severity filter" value={severity} onChange={e=>setSeverity(e.target.value)}>{["All","Error","Warning"].map(v=><option key={v}>{v}</option>)}</select>
+            <input aria-label="Search issues" placeholder="Search findings or files" value={query} onChange={e=>setQuery(e.target.value)} style={{background:"var(--surface)",color:"var(--ink)",border:"1px solid var(--line)",padding:8}}/>
+            <label><input type="checkbox" checked={hideReviewed} onChange={e=>setHideReviewed(e.target.checked)}/> Hide reviewed</label>
+          </div>
           <div className="detective-stats">
             <div className="detective-stat">
               <span>DETECTED ISSUES</span>
-              <strong>{issues.length}</strong>
+              <strong>{findings.length}</strong>
             </div>
 
             <div className="detective-stat">
               <span>ERRORS</span>
               <strong className="error-number">
-                {issues.filter((i) => i.type === "Error").length}
+                {findings.filter((i) => i.type === "Error").length}
               </strong>
             </div>
 
             <div className="detective-stat">
               <span>WARNINGS</span>
               <strong className="warning-number">
-                {issues.filter((i) => i.type === "Warning").length}
+                {findings.filter((i) => i.type === "Warning").length}
               </strong>
             </div>
 
             <div className="detective-stat">
-              <span>CODE HEALTH</span>
+              <span>REVIEWED</span>
               <strong className="health-number">
-                {issues.length ? "Review needed" : "Healthy"}
+                {findings.filter(i=>reviewed[i.id]).length} / {findings.length}
               </strong>
             </div>
           </div>
@@ -146,7 +161,7 @@ export default function CodeDetective() {
                 <select
                   aria-label="Source file"
                   value={file}
-                  onChange={(e) => setFile(e.target.value)}
+                  onChange={(e) => {setFile(e.target.value);setIssueId(null);}}
                 >
                   {Object.keys(g.files).map((f) => (
                     <option key={f}>{f}</option>
@@ -189,7 +204,8 @@ export default function CodeDetective() {
                       key={index}
                       className={`detective-code-line ${
                         issue ? "has-issue" : ""
-                      } ${selected?.line === index + 1 ? "active-issue" : ""}`}
+                      } ${selected?.file === (custom?"pasted."+language:file) && selected?.line === index + 1 ? "active-issue" : ""}`}
+                      ref={selected?.line===index+1&&selected?.file===(custom?"pasted."+language:file)?lineRef:null}
                       onClick={() => issue && setSelected(issue)}
                     >
                       <span className="line-number">
@@ -225,15 +241,15 @@ export default function CodeDetective() {
                   <strong>ISSUE DETECTION</strong>
                 </div>
 
-                <span className="issue-count">{issues.length} ISSUES</span>
+                <span className="issue-count">{filtered.length} / {findings.length} FINDINGS</span>
               </div>
 
               <div className="detective-issue-list">
-                {issues.map((issue) => (
+                {filtered.map((issue) => (
                   <button
                     key={issue.id}
                     className={`detective-issue ${
-                      selected.id === issue.id ? "selected" : ""
+                      selected?.id === issue.id ? "selected" : ""
                     }`}
                     onClick={() => setSelected(issue)}
                   >
@@ -241,7 +257,7 @@ export default function CodeDetective() {
                       <strong>{issue.title}</strong>
 
                       <span>
-                        LINE {issue.line} / {issue.type.toUpperCase()}
+                        {issue.file}:{issue.line} / {issue.type.toUpperCase()} {reviewed[issue.id]?" · REVIEWED":""}
                       </span>
                     </div>
 
@@ -255,7 +271,7 @@ export default function CodeDetective() {
               {selected ? (
                 <div className="detective-detail">
                   <span className="detail-label">
-                    SELECTED ISSUE / {String(selected.id).padStart(2, "0")}
+                    SELECTED FINDING / {selected.file}:{selected.line}
                   </span>
 
                   <h3>{selected.title}</h3>
@@ -269,7 +285,7 @@ export default function CodeDetective() {
                   <p>{selected.description}</p>
 
                   <div className="suggested-fix">
-                    <span className="suggested-fix-title">SUGGESTED FIX</span>
+                    <span className="suggested-fix-title">SUGGESTED FIX / SOURCE EVIDENCE</span>
 
                     <p>{selected.fix}</p>
 
@@ -277,9 +293,10 @@ export default function CodeDetective() {
                   </div>
 
                   <div className="detective-note">
+                    <button onClick={()=>setReviewed(v=>({...v,[selected.id]:!v[selected.id]}))}>{reviewed[selected.id]?"Mark unreviewed":"Mark reviewed"}</button>
                     {!custom && (
                       <button
-                        onClick={() => navigateToLocation(file, selected.line)}
+                        onClick={() => navigateToLocation(selected.file, selected.line)}
                       >
                         Inspect line {selected.line}
                       </button>
@@ -287,10 +304,11 @@ export default function CodeDetective() {
                   </div>
                 </div>
               ) : (
-                <p className="detective-detail">0 issues — Healthy</p>
+                <p className="detective-detail">{filtered.length?"Select a finding to inspect.":"No matching findings. This does not guarantee bug-free code."}</p>
               )}
             </section>
           </div>
+          <p style={{color:"var(--muted)",fontSize:12}}>Static heuristic findings require human review. Review status is session-only and does not modify source files.</p>
         </>
       )}
     </div>
