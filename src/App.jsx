@@ -170,6 +170,12 @@ function Workspace({ panel, openPanel, revision, active, setActive }) {
   };
 
   const renderPage = () => {
+    if (active === "Code DNA") return (
+      <div className="dashboard-content">
+        <button className="text-button" onClick={()=>handleNavigation("Overview")}>← Back to Overview</button>
+        <CodeDNA />
+      </div>
+    );
     if (active === "Studio") return <CodeExplorer key={revision+"-"+searchJump} openPanel={openPanel} blocked={Boolean(panel)} />;
     if (active === "Live Replay") return <LiveReplay />;
     if (active === "3D Code City") return (
@@ -204,7 +210,7 @@ function Workspace({ panel, openPanel, revision, active, setActive }) {
           <div><span className="section-label">WORKSPACE / IMPORT</span><h1>Analyze a repository</h1></div>
           <span className="backend-badge" data-online={connected}>{connected ? "FastAPI :8000 Connected" : "Browser AST Mode"}</span>
         </header>
-        <RepositoryPanel connected={connected} refresh={loading} onOpen={()=>{setRepo(null);setActive("Studio");}}
+        <RepositoryPanel connected={connected} refresh={loading} onOpen={()=>{setRepo(null);setActive("Studio");}} onDNA={()=>{setRepo(null);handleNavigation("Code DNA");}}
           github={<form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -357,7 +363,6 @@ function Workspace({ panel, openPanel, revision, active, setActive }) {
             
           </aside>
         </section>
-        <CodeDNA />
       </div>
     );
   };
