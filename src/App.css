@@ -1719,3 +1719,100 @@ input:focus-visible {
 }
 
 .upload-panel{flex-wrap:wrap}.upload-copy{min-width:170px;flex:1}.upload-panel .repo-tools{flex-basis:100%;padding-top:10px;border-top:1px solid var(--line)}.repo-tools form{display:flex;flex:1;flex-wrap:wrap;gap:6px}.repo-tools form input{flex:1;min-width:120px}
+
+/* Field notes: a quieter, paper-like workspace. */
+:root {
+  --paper: #f8f7f3;
+  --ink: #252923;
+  --black: #252923;
+  --muted: #666d63;
+  --line: #dedfd6;
+  --amber: #52745e;
+  --amber-light: #e4ece2;
+}
+.sidebar { background: #efefe9; color: var(--ink); border-right: 1px solid var(--line); padding-top: 25px; }
+.brand h2, .workspace-info strong, .user-info strong { color: var(--ink); }
+.brand h2 { font-size: 21px; letter-spacing: -1px; }
+.brand-icon { background: var(--ink); color: #e3efdf; border-radius: 9px; }
+.brand p, .workspace-info span, .user-info span { color: var(--muted); font-size: 11px; letter-spacing: 0; }
+.workspace-select { background: transparent; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 26px; }
+.workspace-avatar, .user-avatar { background: #dce5d8; color: #304c38; border: 0; border-radius: 6px; }
+.nav-heading { color: var(--muted); font: 500 11px var(--display); letter-spacing: .3px; }
+.nav-group { margin-bottom: 22px; }
+.nav-item { color: #51594e; font-size: 13px; border-radius: 6px; min-height: 40px; }
+.nav-item:hover { background: #e5e7df; color: var(--ink); }
+.nav-item.active { background: #dce7d9; color: #294a35; font-weight: 600; }
+.nav-item.active::before { display: none; }
+.nav-item.active svg { color: #42654b; }
+.sidebar-bottom { border-color: var(--line); }
+.topbar { background: var(--paper); height: 64px; }
+.breadcrumb { font: 13px 'DM Sans', sans-serif; color: var(--muted); }
+.search-box { border-radius: 7px; background: #fff; }
+.search-box input { font-size: 12px; }
+.overview-page { max-width: 1280px; padding: 36px clamp(22px,4vw,56px); }
+.overview-hero { min-height: 0; grid-template-columns: 1.15fr .85fr; gap: clamp(24px,5vw,70px); padding: 12px 0 34px; }
+.eyebrow, .section-label { font: 500 12px 'DM Sans', sans-serif; letter-spacing: 0; color: var(--muted); }
+.overview-hero h1 { font: 600 clamp(34px,4.2vw,58px)/1.08 var(--display); letter-spacing: -.055em; margin: 18px 0; }
+.hero-content > p { font-size: 15px; line-height: 1.65; }
+.hero-actions { gap: 18px; flex-wrap: wrap; margin-top: 23px; }
+.primary-button, .upload-button { background: #304b38; border-color: #304b38; border-radius: 6px; font-size: 12px; }
+.primary-button:hover, .upload-button:hover { background: #42654b; border-color: #42654b; color: white; }
+.text-button { font-size: 12px; color: #36563f; }
+.hero-visual { background: #e9ede3; border: 1px solid #d7dfd2; border-radius: 10px; padding: 17px 20px; min-width: 0; }
+.visual-header { font: 11px var(--mono); letter-spacing: 0; color: #52634f; }
+.project-preview { margin-top: 19px; color: #304b38; }
+.project-preview h2 { margin: 8px 0 0; font: 600 23px var(--display); overflow-wrap: anywhere; }
+.project-preview p { margin: 4px 0 13px; font-size: 12px; }
+.preview-files { border-top: 1px solid #d0d9cc; margin-bottom: 12px; }
+.preview-files button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 0; border: 0; border-bottom: 1px solid #d0d9cc; background: transparent; color: #3d5140; text-align: left; font: 11px var(--mono); }
+.preview-files button span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-files button svg { flex-shrink: 0; }
+.preview-files button:hover { background: #dce5d7; }
+.overview-metrics { padding: 22px 0 26px; }
+.metrics-grid { margin-top: 12px; border: 0; }
+.metric { padding: 10px 20px; min-width: 0; }
+.metric > span { font: 12px 'DM Sans', sans-serif; letter-spacing: 0; }
+.metric strong { font-size: 30px; margin: 7px 0 4px; }
+.metric small { font-size: 11px; overflow-wrap: anywhere; }
+.overview-workspace { grid-template-columns: 1.45fr 1fr; gap: 35px; padding-top: 16px; }
+.section-heading h2, .workspace-side h2 { font: 600 22px var(--display); letter-spacing: -.6px; }
+.section-heading p { font-size: 13px; }
+.project-row { min-height: 64px; padding: 13px 0; gap: 11px; }
+.project-row:hover { background: #eeefe9; }
+.project-icon { color: #52745e; background: #e9ede3; border: 0; border-radius: 6px; }
+.project-info strong { font-size: 14px; overflow-wrap: anywhere; }
+.project-info span { font-size: 12px; }
+.project-status { font: 11px 'DM Sans', sans-serif; }
+.upload-panel { background: #f0f1eb; border-radius: 8px; gap: 12px; }
+.upload-copy { min-width: 0; }
+.upload-copy strong { font-size: 14px; }
+.upload-copy p { font-size: 12px; overflow-wrap: anywhere; }
+.repo-tools input, .repo-tools button { border-radius: 5px; font-size: 12px; }
+.repo-tools form { min-width: 0; }
+.quick-link { padding: 15px 0; }
+.quick-info strong { font-size: 13px; }
+.quick-info small { font-size: 12px; line-height: 1.4; }
+.system-note { background: transparent; border: 0; border-top: 1px solid var(--line); padding: 15px 0; }
+.system-note-top { font: 12px 'DM Sans', sans-serif; }
+.system-note p { font-size: 12px; }
+.overview-footer { font: 10px var(--mono); letter-spacing: 0; }
+.studio-page h1 { font-size: clamp(26px,3vw,38px); letter-spacing: -.035em; }
+.studio-page header { padding-bottom: 14px; }
+.studio-page [aria-pressed="true"], .studio-tabs [aria-pressed="true"] { background: #dce7d9; color: #294a35; border-color: #8ba38a; }
+.studio-columns article, .dna-metrics > div { border-radius: 7px; }
+@media(max-width: 1000px) {
+  .overview-hero, .overview-workspace { grid-template-columns: minmax(0,1fr); gap: 25px; }
+  .workspace-side { padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media(max-width: 600px) {
+  .overview-page { padding: 20px 15px; }
+  .overview-hero h1 { font-size: clamp(28px,7vw,38px); }
+  .metrics-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .metric:nth-child(3) { padding-left: 0; }
+  .project-status { display: none; }
+  .upload-copy { flex-basis: 65%; }
+  .repo-tools form { flex-basis: 100%; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .nav-item, .primary-button, .upload-button, .project-row { transition: none; }
+}
