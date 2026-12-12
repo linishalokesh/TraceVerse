@@ -21,8 +21,10 @@ export default function ImpactAnalysis() {
           ))}
         </select>
       </label>
-      <h2>{result.risk} impact</h2>
-      <p>{result.affected.length} reachable symbols</p>
+      <div className="impact-summary" data-risk={String(result.risk).toLowerCase()}>
+        <h2>{result.risk} impact</h2>
+        <p>{result.affected.length} reachable symbols</p>
+      </div>
       <div className="studio-columns">
         {["upstream", "downstream"].map((k) => (
           <article key={k}>
