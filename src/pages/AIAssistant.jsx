@@ -1,7 +1,7 @@
 import { useGraph } from "../context/GraphContext";
 import { askCodeAssistant } from "../utils/ragEngine";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import "./AIAssistant.css";
 
 export default function AIAssistant() {
@@ -17,8 +17,11 @@ export default function AIAssistant() {
   const { graphData, selectedNodeId, navigateToLocation } = useGraph();
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState(
-    import.meta.env.VITE_GEMINI_API_KEY ? "gemini" : "local-ast",
+    "local-ast",
   );
+  const revision=useRef(0), bottom=useRef(null);
+  useEffect(()=>{revision.current++;setMessages([{role:"bot",text:"Ask about "+graphData.project.name+" using local source evidence."}]);setBusy(false);setQuestion("");},[graphData]);
+  useEffect(()=>{bottom.current?.scrollIntoView({block:"nearest"});},[messages,busy]);
   const symbols = [
     ...new Set(
       [graphData.nodes.find((n) => n.id === selectedNodeId), ...graphData.nodes]
@@ -29,18 +32,22 @@ export default function AIAssistant() {
   async function ask() {
     const query = question.trim();
     if (!query || busy) return;
+    const request=++revision.current;
     setBusy(true);
     setQuestion("");
     setMessages((m) => [...m, { role: "user", text: query }]);
     try {
-      const result = await askCodeAssistant({ query, graphData });
+      const result = await askCodeAssistant({ query, graphData, apiKey: null });
+      if(request!==revision.current)return;
       setMode(result.mode);
       setMessages((m) => [
         ...m,
         { role: "bot", text: result.answer, citations: result.citations },
       ]);
+    } catch(e) {
+      if(request===revision.current)setMessages(m=>[...m,{role:"bot",text:"Unable to retrieve source evidence. Try again."}]);
     } finally {
-      setBusy(false);
+      if(request===revision.current)setBusy(false);
     }
   }
 
@@ -50,7 +57,7 @@ export default function AIAssistant() {
         <div>
           <span className="ai-eyebrow">TRACEVERSE / INTELLIGENCE</span>
           <h1>AI Code Assistant</h1>
-          <p>Understand your codebase through natural language.</p>
+          <p>Explore source evidence locally. External AI is disabled until a secure backend is available.</p>
         </div>
 
         <div className="ai-status">
@@ -68,7 +75,7 @@ export default function AIAssistant() {
               <small>Codebase conversation</small>
             </div>
 
-            <span className="ai-session">SESSION 01</span>
+            <button onClick={()=>{revision.current++;setBusy(false);setMessages([]);}}>Clear conversation</button>
           </div>
 
           <div className="ai-messages">
@@ -96,6 +103,7 @@ export default function AIAssistant() {
                 </div>
               </div>
             ))}
+            <div ref={bottom}/>
           </div>
 
           <div className="ai-suggestions">
