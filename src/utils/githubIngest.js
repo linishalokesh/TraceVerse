@@ -87,6 +87,7 @@ export async function ingestGitHubRepo(url, api, onProgress) {
     ).text();
   }
   const graph = parseProject(repo, files);
+  graph.historySource = `github:${owner.toLowerCase()}/${repo.toLowerCase()}@${ref}`;
   if (tree.truncated || entries.length < eligible.length) graph.warnings.push("Partial repository analysis: " + entries.length + " of " + eligible.length + " listed supported files imported (200-file / 500 KB per-file browser limits or truncated tree). Use a local ZIP for larger repositories.");
   return graph;
 }
