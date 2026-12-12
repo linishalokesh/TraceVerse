@@ -1,73 +1,193 @@
-import { lazy, Suspense, useState, useCallback } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  useCallback
+} from "react";
+
 import { useGraph } from "../context/GraphContext";
+
 import StudioGraph from "./StudioGraph";
-const City = lazy(() => import("./CodeCity"));
+
+const CodeCity = lazy(() =>
+  import("../components/visualization/CodeCity.jsx")
+);
+
 export default function ArchitectureMap() {
-  const { graphData: g, navigateToLocation } = useGraph(),
-    [city, setCity] = useState(false),
-    [expanded, setExpanded] = useState([]);
+  const {
+    graphData: g,
+    navigateToLocation,
+    isMock
+  } = useGraph();
+
+  const [city, setCity] = useState(false);
+
+  const [expanded, setExpanded] = useState([]);
+
+  // Navigate to the selected source code
+
   const jump = useCallback(
-    (n) => navigateToLocation(n.file, n.start_line, n.id),
-    [navigateToLocation],
+    (node) =>
+      navigateToLocation(
+        node.file,
+        node.start_line,
+        node.id
+      ),
+    [navigateToLocation]
   );
-  const files = Object.keys(g.files),
-    group = (file) => "module:" + file;
+
+  // Repository files
+
+  const files = Object.keys(g.files || {});
+
+  const group = (file) => "module:" + file;
+
+  // Generate expandable architecture nodes
+
   const nodes = files.flatMap((file) => [
-    { id: group(file), kind: "module", label: file, file },
+    {
+      id: group(file),
+      kind: "module",
+      label: file,
+      file
+    },
+
     ...g.nodes.filter(
-      (n) => n.file === file && (expanded.includes(file) || n.nodeType),
-    ),
+      (node) =>
+        node.file === file &&
+        (
+          expanded.includes(file) ||
+          node.nodeType
+        )
+    )
   ]);
-  const ids = new Set(nodes.map((n) => n.id)),
-    byId = new Map(g.nodes.map((n) => [n.id, n]));
-  const visible = (id) => (ids.has(id) ? id : group(byId.get(id)?.file));
+
+  const ids = new Set(
+    nodes.map((node) => node.id)
+  );
+
+  const byId = new Map(
+    g.nodes.map((node) => [node.id, node])
+  );
+
+  const visible = (id) =>
+    ids.has(id)
+      ? id
+      : group(byId.get(id)?.file);
+
+  // Generate architecture connections
+
   const edges = g.edges
-    .filter((e) => e.target && !e.uncertain)
-    .map((e) => ({
-      ...e,
-      source: visible(e.source),
-      target: visible(e.target),
+    .filter(
+      (edge) =>
+        edge.target &&
+        !edge.uncertain
+    )
+    .map((edge) => ({
+      ...edge,
+
+      source: visible(edge.source),
+
+      target: visible(edge.target)
     }))
-    .filter((e) => e.source !== e.target);
+    .filter(
+      (edge) =>
+        edge.source !== edge.target &&
+        ids.has(edge.source) &&
+        ids.has(edge.target)
+    );
+
   return (
     <section className="studio-page">
+
+      {/* Page header */}
+
       <header>
-        <small>{g.project.name}</small>
-        <h1>Architecture Map</h1>
+
+        <small>
+          {g.project?.name || "TraceVerse"}
+          {" · "}
+          {isMock ? "SAMPLE GRAPH" : "REPOSITORY GRAPH"}
+        </small>
+
+        <h1>
+          {city
+            ? "3D Code City"
+            : "Architecture Map"}
+        </h1>
+
         <div className="studio-tabs">
-          {["2D Map", "3D Code City"].map((m, i) => (
-            <button
-              key={m}
-              aria-pressed={city === Boolean(i)}
-              onClick={() => setCity(Boolean(i))}
-            >
-              {m}
-            </button>
-          ))}
+
+          <button
+            aria-pressed={!city}
+            onClick={() => setCity(false)}
+          >
+            2D Map
+          </button>
+
+          <button
+            aria-pressed={city}
+            onClick={() => setCity(true)}
+          >
+            3D Code City
+          </button>
+
         </div>
+
       </header>
+
+      {/* 3D visualization */}
+
       {city ? (
-        <Suspense fallback={<p>Loading city…</p>}>
-          <City g={g} onSelect={jump} />
+
+        <Suspense
+          fallback={<p>Loading 3D Code City…</p>}
+        >
+
+          <CodeCity />
+
         </Suspense>
+
       ) : (
+
         <>
-          <p>{files.length} modules · Select a file to expand its symbols.</p>
+
+          {/* Dynamic 2D architecture map */}
+
+          <p>
+            {files.length} modules · Select a file
+            to expand its symbols.
+          </p>
+
           <StudioGraph
             nodes={nodes}
             edges={edges}
-            onSelect={(n) =>
-              n.kind === "module" && n.id === group(n.file)
-                ? setExpanded((prev) =>
-                    prev.includes(n.file)
-                      ? prev.filter((f) => f !== n.file)
-                      : [...prev, n.file],
+            onSelect={(node) =>
+              node.kind === "module" &&
+              node.id === group(node.file)
+
+                ? setExpanded((previous) =>
+                    previous.includes(node.file)
+
+                      ? previous.filter(
+                          (file) =>
+                            file !== node.file
+                        )
+
+                      : [
+                          ...previous,
+                          node.file
+                        ]
                   )
-                : jump(n)
+
+                : jump(node)
             }
           />
+
         </>
+
       )}
+
     </section>
   );
 }
