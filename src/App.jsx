@@ -23,7 +23,6 @@ import {
   Clock3,
   CheckCircle2,
   Plus,
-  Bell,
 } from "lucide-react";
 
 import "./App.css";
@@ -88,7 +87,7 @@ function Workspace({ active, setActive }) {
     files: Object.keys(p.files).length,
     functions: p.nodes.filter((n) => ["function", "procedure"].includes(n.kind))
       .length,
-    color: "#c58a36",
+    color: "var(--accent)",
     status: "Analyzed",
   }));
   const [url, setUrl] = useState(""),
@@ -196,18 +195,9 @@ function Workspace({ active, setActive }) {
         {/* HERO */}
         <section className="overview-hero">
           <div className="hero-content">
-            <div className="eyebrow">
-              <span className="status-dot" />
-              Your code workspace
-            </div>
-
-            <h1>
-              Make sense of<br />your <span>codebase.</span>
-            </h1>
-
-            <p>
-              Follow a function, explore dependencies, or see how the pieces of your project fit together.
-            </p>
+            <div className="eyebrow">PROJECT / OVERVIEW</div>
+            <h1>{g.project.name}</h1>
+            <p>{g.project.language} workspace · {Object.keys(g.files).length} source files</p>
 
             <div className="hero-actions">
               <button
@@ -229,11 +219,9 @@ function Workspace({ active, setActive }) {
           </div>
 
           <div className="hero-visual">
-            <div className="visual-header"><span>Current project</span><span>Source index</span></div>
+            <div className="visual-header"><span>Source files</span><span>{Object.keys(g.files).length} total</span></div>
             <div className="project-preview">
-              <Network size={25} strokeWidth={1.5} />
-              <h2>{g.project.name}</h2>
-              <p>{g.project.language} · {Object.keys(g.files).length} files</p>
+
               <div className="preview-files">
                 {Object.keys(g.files).slice(0, 4).map(file => (
                   <button key={file} title={file} onClick={() => navigateToLocation(file, 1)}>
@@ -287,7 +275,7 @@ function Workspace({ active, setActive }) {
           <div className="workspace-main">
             <div className="section-heading">
               <div>
-                <span className="section-label"></span>
+                
                 <h2>Sample projects</h2>
                 <p>Open a sample or import your own code.</p>
               </div>
@@ -417,7 +405,7 @@ function Workspace({ active, setActive }) {
           </div>
           {/* SIDE PANEL */}
           <aside className="workspace-side">
-            <span className="section-label"></span>
+            
             <h2>Explore tools</h2>
 
             <div className="quick-links">
@@ -441,24 +429,11 @@ function Workspace({ active, setActive }) {
               })}
             </div>
 
-            <div className="system-note">
-              <div className="system-note-top">
-                <ShieldCheck size={17} />
-                <span>Local workspace</span>
-              </div>
-              <strong>Analysis workspace ready</strong>
-              <p>
-                Explore the sample project or upload source code for analysis.
-              </p>
-            </div>
+            
           </aside>
         </section>
 
-        <footer className="overview-footer">
-          <span>TRACEVERSE © 2026</span>
-          <span>BUILT BY NEXORA</span>
-
-        </footer>
+        
       </div>
     );
   };
@@ -566,15 +541,9 @@ function Workspace({ active, setActive }) {
               <kbd>⌘ K</kbd>
             </div>
 
-            <button
-              className="icon-button"
-              onClick={() => setNotice("You're all caught up")}
-              aria-label="Notifications"
-            >
-              <Bell size={18} />
-            </button>
 
-            <div className="top-avatar">LL</div>
+
+            
           </div>
         </header>
 
