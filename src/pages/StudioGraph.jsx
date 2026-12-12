@@ -163,7 +163,7 @@ export default function StudioGraph({
                   refY="3"
                   orient="auto"
                 >
-                  <path d="M0 0L6 3L0 6" fill="#c58a36" />
+                  <path d="M0 0L6 3L0 6" fill="#ef4655" />
                 </marker>
               </defs>
               {edges.map((e, i) => {
@@ -179,7 +179,7 @@ export default function StudioGraph({
                     key={i}
                     className={edgeActive ? "studio-pulse" : ""}
                     d={edgePath(a, b)}
-                    stroke={edgeActive ? "#efb86b" : "#af8958"}
+                    stroke={edgeActive ? "#ff8994" : "#777780"}
                     strokeWidth={edgeActive ? "2.8" : "2"}
                     fill="none"
                     markerEnd="url(#studio-tip)"
