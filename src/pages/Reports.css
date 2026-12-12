@@ -20,7 +20,7 @@
 
 .reports-eyebrow,
 .reports-section-index {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.4px;
@@ -144,7 +144,7 @@
 }
 
 .report-preview-heading .reports-section-index {
-  color: #ff8490;
+  color: #d99a9e;
 }
 
 .preview-format {
@@ -188,13 +188,13 @@
 }
 
 .report-template.active {
-  border-left-color: #71333c;
+  border-left-color: #65434a;
   background: #1b1b1f;
 }
 
 .template-number {
   flex-shrink: 0;
-  color: #ff8490;
+  color: #d99a9e;
   font: 700 11px var(--display);
 }
 
@@ -220,7 +220,7 @@
 
 .template-arrow {
   flex-shrink: 0;
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 11px;
 }
 
@@ -234,7 +234,7 @@
 .reports-selection-note > span {
   display: block;
   margin-bottom: 9px;
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -276,7 +276,7 @@
 }
 
 .document-brand strong span {
-  color: #ff8490;
+  color: #d99a9e;
 }
 
 .document-brand > span {
@@ -293,7 +293,7 @@
 }
 
 .document-tag {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1.2px;
@@ -359,7 +359,7 @@
 }
 
 .document-detail > span:first-child {
-  color: #ff8490;
+  color: #d99a9e;
   font: 700 9px var(--display);
 }
 
@@ -380,11 +380,11 @@
   margin-top: 23px;
   padding: 13px;
   background: #1b1b1f;
-  border-left: 2px solid #71333c;
+  border-left: 2px solid #65434a;
 }
 
 .document-summary > span {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -473,7 +473,7 @@
 }
 
 .report-download span {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 15px;
 }
 
