@@ -315,3 +315,12 @@
 .impact-entry svg { color:var(--muted); }
 .impact-page .impact-entry:hover { background:var(--raised); color:var(--accent); }
 @media(max-width:650px){.impact-flow{grid-template-columns:1fr;gap:6px}.impact-flow > div{padding:10px}.impact-arrow{transform:rotate(90deg);margin:auto}.impact-page .impact-entry{padding:12px;gap:8px}.impact-table-title,.impact-group h3{padding-inline:12px}}
+
+/* Restore original Code DNA proportions without reverting the dark theme. */
+.dna-page .dna-metrics,.dna-page .studio-columns {grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:16px;margin-top:18px;align-items:stretch}
+.dna-page .dna-metrics>div,.dna-page .studio-columns article {padding:18px;background:var(--surface);color:var(--ink)}
+.dna-page .dna-metrics strong {font:36px var(--display);margin-top:4px}
+.dna-page .studio-columns article h2 {font-size:20px;margin:0 0 16px}
+.dna-page .studio-columns article h3 {font-size:16px;margin:20px 0 12px}
+.dna-page .studio-row {display:flex;justify-content:space-between;gap:8px;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:7px 12px;font:inherit;margin-bottom:4px}
+.dna-page .studio-row:hover {background:var(--raised);color:var(--accent)}
