@@ -25,7 +25,7 @@ export function selectTree(tree) {
       (e) =>
         e.type === "blob" && supportedPath(e.path) && (e.size ?? 0) <= 500000,
     )
-    .slice(0, 40);
+    .slice(0, 200);
 }
 export async function ingestGitHubRepo(url, api, onProgress) {
   const { owner, repo, ref } = parseRepoUrl(url),
@@ -47,6 +47,7 @@ export async function ingestGitHubRepo(url, api, onProgress) {
     return r;
   }
   onProgress("Reading repository tree…");
+  const commit = await (await get("https://api.github.com/repos/" + owner + "/" + repo + "/commits/" + encodeURIComponent(ref))).json();
   const tree = await (
     await get(
       "https://api.github.com/repos/" +
@@ -54,10 +55,11 @@ export async function ingestGitHubRepo(url, api, onProgress) {
         "/" +
         repo +
         "/git/trees/" +
-        encodeURIComponent(ref) +
+        encodeURIComponent(commit.commit.tree.sha) +
         "?recursive=1",
     )
   ).json();
+  const eligible = tree.tree.filter(e => e.type === "blob" && supportedPath(e.path));
   const entries = selectTree(tree.tree),
     files = {};
   for (const entry of entries) {
@@ -76,11 +78,13 @@ export async function ingestGitHubRepo(url, api, onProgress) {
           "/" +
           repo +
           "/" +
-          tree.sha +
+          commit.sha +
           "/" +
           entry.path.split("/").map(encodeURIComponent).join("/"),
       )
     ).text();
   }
-  return parseProject(repo, files);
+  const graph = parseProject(repo, files);
+  if (tree.truncated || entries.length < eligible.length) graph.warnings.push("Partial repository analysis: " + entries.length + " of " + eligible.length + " listed supported files imported (200-file / 500 KB per-file browser limits or truncated tree). Use a local ZIP for larger repositories.");
+  return graph;
 }

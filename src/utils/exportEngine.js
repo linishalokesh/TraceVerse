@@ -1,3 +1,5 @@
+import { generateReplay } from "./replayEngine";
+import { analyzeImpact } from "./impactAnalyzer";
 const escape = (value) =>
   String(value).replace(
     /[&<>"']/g,
@@ -119,7 +121,15 @@ export function generateReportContent({
     })),
     issues,
   };
-  if (format === "JSON") return JSON.stringify(stats, null, 2);
+  const resolved=g.edges.filter(e=>e.target&&!e.uncertain);
+  const base={project:stats.project,reportType,files:stats.files,functions:stats.functions,resolvedEdges:resolved.length,unresolvedEdges:g.edges.length-resolved.length,warnings:g.warnings||[]};
+  let data;
+  if(reportType==="Architecture Report") data={...base,modules:Object.keys(g.files),dependencies:resolved};
+  else if(reportType==="Execution Report"){const entry=g.nodes.find(n=>!n.nodeType);data={...base,entry:entry?.label??null,simulation:true,limitation:"Static simulation, not runtime measurements; up to 400 steps.",steps:entry?generateReplay(g,entry.id):[]};}
+  else if(reportType==="Security & Impact Report")data={...base,issues,impact:g.nodes.map(n=>({symbol:n.label,file:n.file,...analyzeImpact(g,n.id)})),limitation:"Heuristic findings and static reachability, not a security audit."};
+  else data={...base,complexity:stats.complexity,issues};
+  if(format==="JSON")return JSON.stringify(data,null,2);
+  if(reportType!=="Code Analysis Report"&&reportType!=="Analysis")return (format==="MD"?"# ":"")+reportType+" — "+g.project.name+"\n\n"+Object.entries(data).map(([k,v])=>k+": "+(typeof v==="object"?JSON.stringify(v,null,2):v)).join("\n\n");
   const header = format === "MD" ? "# " : "";
   return [
     header + stats.project + " · " + reportType,

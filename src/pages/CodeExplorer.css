@@ -1173,3 +1173,5 @@
 .connection-button:hover svg {
   color: #e4e4e9;
 }
+
+.explorer-file-browser{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0;color:var(--muted);font-size:12px}.explorer-file-browser label{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.explorer-file-browser input{flex:1;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px 10px}.explorer-file-results{flex-basis:100%;max-height:220px;overflow:auto;border:1px solid var(--line);background:var(--surface)}.explorer-file-results button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 12px;color:var(--ink);font:12px var(--mono);overflow-wrap:anywhere}.explorer-file-results button:hover{color:var(--accent);background:var(--raised)}.explorer-file-results p{padding:0 12px}
