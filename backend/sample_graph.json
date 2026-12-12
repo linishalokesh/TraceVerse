@@ -1,0 +1,2407 @@
+{
+  "schema_version": "1.0",
+  "repo_id": "local",
+  "repo_name": "sample_repo",
+  "source": "path:/home/claude/traceverse-backend/sample_repo",
+  "nodes": [
+    {
+      "id": "main",
+      "type": "module",
+      "name": "main",
+      "qualname": "main",
+      "language": "python",
+      "file": "main.py",
+      "start_line": 1,
+      "end_line": 11,
+      "parent": null,
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [
+        "entrypoint",
+        "__main__"
+      ],
+      "metrics": {
+        "loc": 11,
+        "sloc": 7,
+        "complexity": 3,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 1
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "main:main",
+      "type": "function",
+      "name": "main",
+      "qualname": "main.main",
+      "language": "python",
+      "file": "main.py",
+      "start_line": 5,
+      "end_line": 7,
+      "parent": "main",
+      "signature": "def main()",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [
+        "entrypoint"
+      ],
+      "metrics": {
+        "loc": 3,
+        "sloc": 3,
+        "complexity": 1,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 1
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop",
+      "type": "module",
+      "name": "shop",
+      "qualname": "shop",
+      "language": "python",
+      "file": "shop/__init__.py",
+      "start_line": 1,
+      "end_line": 2,
+      "parent": "pkg:shop",
+      "signature": null,
+      "docstring": "Tiny demo shop used to test TraceVerse.",
+      "decorators": [],
+      "bases": [],
+      "tags": [
+        "package-init"
+      ],
+      "metrics": {
+        "loc": 2,
+        "sloc": 2,
+        "complexity": 1,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.api",
+      "type": "module",
+      "name": "api",
+      "qualname": "shop.api",
+      "language": "python",
+      "file": "shop/api.py",
+      "start_line": 1,
+      "end_line": 32,
+      "parent": "pkg:shop",
+      "signature": null,
+      "docstring": "HTTP layer (FastAPI-style routes).",
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 32,
+        "sloc": 24,
+        "complexity": 6,
+        "num_params": 0,
+        "num_branches": 7,
+        "fan_in": 0,
+        "fan_out": 2
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.api:create_order",
+      "type": "function",
+      "name": "create_order",
+      "qualname": "shop.api.create_order",
+      "language": "python",
+      "file": "shop/api.py",
+      "start_line": 12,
+      "end_line": 17,
+      "parent": "shop.api",
+      "signature": "def create_order(payload: dict)",
+      "docstring": null,
+      "decorators": [
+        "app.post('/orders')"
+      ],
+      "bases": [],
+      "tags": [
+        "route:POST /orders",
+        "entrypoint"
+      ],
+      "metrics": {
+        "loc": 5,
+        "sloc": 5,
+        "complexity": 2,
+        "num_params": 1,
+        "num_branches": 1,
+        "fan_in": 0,
+        "fan_out": 1
+      },
+      "branches": [
+        {
+          "type": "if",
+          "line": 14,
+          "end_line": 15,
+          "condition": "not payload.get('items')",
+          "depth": 0,
+          "calls": [
+            "payload.get",
+            "HTTPException"
+          ]
+        },
+        {
+          "type": "raise",
+          "line": 15,
+          "end_line": 15,
+          "condition": "HTTPException(status_code=400, detail='no items')",
+          "depth": 1,
+          "calls": [
+            "HTTPException"
+          ]
+        },
+        {
+          "type": "return",
+          "line": 17,
+          "end_line": 17,
+          "condition": "{'id': order.id, 'total': order.total}",
+          "depth": 0,
+          "calls": []
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.api:get_order",
+      "type": "function",
+      "name": "get_order",
+      "qualname": "shop.api.get_order",
+      "language": "python",
+      "file": "shop/api.py",
+      "start_line": 20,
+      "end_line": 25,
+      "parent": "shop.api",
+      "signature": "def get_order(order_id: int)",
+      "docstring": null,
+      "decorators": [
+        "app.get('/orders/{order_id}')"
+      ],
+      "bases": [],
+      "tags": [
+        "route:GET /orders/{order_id}",
+        "entrypoint"
+      ],
+      "metrics": {
+        "loc": 5,
+        "sloc": 5,
+        "complexity": 2,
+        "num_params": 1,
+        "num_branches": 1,
+        "fan_in": 0,
+        "fan_out": 1
+      },
+      "branches": [
+        {
+          "type": "if",
+          "line": 23,
+          "end_line": 24,
+          "condition": "order is None",
+          "depth": 0,
+          "calls": [
+            "HTTPException"
+          ]
+        },
+        {
+          "type": "raise",
+          "line": 24,
+          "end_line": 24,
+          "condition": "HTTPException(status_code=404)",
+          "depth": 1,
+          "calls": [
+            "HTTPException"
+          ]
+        },
+        {
+          "type": "return",
+          "line": 25,
+          "end_line": 25,
+          "condition": "order",
+          "depth": 0,
+          "calls": []
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.api:pay",
+      "type": "function",
+      "name": "pay",
+      "qualname": "shop.api.pay",
+      "language": "python",
+      "file": "shop/api.py",
+      "start_line": 28,
+      "end_line": 32,
+      "parent": "shop.api",
+      "signature": "def pay(order_id: int, method: str='card')",
+      "docstring": null,
+      "decorators": [
+        "app.post('/orders/{order_id}/pay')"
+      ],
+      "bases": [],
+      "tags": [
+        "route:POST /orders/{order_id}/pay",
+        "entrypoint"
+      ],
+      "metrics": {
+        "loc": 4,
+        "sloc": 4,
+        "complexity": 1,
+        "num_params": 2,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 3
+      },
+      "branches": [
+        {
+          "type": "return",
+          "line": 32,
+          "end_line": 32,
+          "condition": "handler(order)",
+          "depth": 0,
+          "calls": [
+            "handler"
+          ]
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.models",
+      "type": "module",
+      "name": "models",
+      "qualname": "shop.models",
+      "language": "python",
+      "file": "shop/models.py",
+      "start_line": 1,
+      "end_line": 14,
+      "parent": "pkg:shop",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 14,
+        "sloc": 10,
+        "complexity": 1,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.models:Order",
+      "type": "class",
+      "name": "Order",
+      "qualname": "shop.models.Order",
+      "language": "python",
+      "file": "shop/models.py",
+      "start_line": 5,
+      "end_line": 10,
+      "parent": "shop.models",
+      "signature": null,
+      "docstring": null,
+      "decorators": [
+        "dataclass"
+      ],
+      "bases": [],
+      "tags": [
+        "dataclass"
+      ],
+      "metrics": {
+        "loc": 6,
+        "sloc": 6,
+        "complexity": 1,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.models:ValidationError",
+      "type": "class",
+      "name": "ValidationError",
+      "qualname": "shop.models.ValidationError",
+      "language": "python",
+      "file": "shop/models.py",
+      "start_line": 13,
+      "end_line": 14,
+      "parent": "shop.models",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [
+        "Exception"
+      ],
+      "tags": [
+        "exception"
+      ],
+      "metrics": {
+        "loc": 2,
+        "sloc": 2,
+        "complexity": 1,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.db",
+      "type": "module",
+      "name": "db",
+      "qualname": "shop.db",
+      "language": "python",
+      "file": "shop/db/__init__.py",
+      "start_line": 1,
+      "end_line": 1,
+      "parent": "pkg:shop/db",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [
+        "package-init"
+      ],
+      "metrics": {
+        "loc": 0,
+        "sloc": 0,
+        "complexity": 1,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.db.repo",
+      "type": "module",
+      "name": "repo",
+      "qualname": "shop.db.repo",
+      "language": "python",
+      "file": "shop/db/repo.py",
+      "start_line": 1,
+      "end_line": 25,
+      "parent": "pkg:shop/db",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 25,
+        "sloc": 20,
+        "complexity": 6,
+        "num_params": 0,
+        "num_branches": 6,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.db.repo:OrderRepository",
+      "type": "class",
+      "name": "OrderRepository",
+      "qualname": "shop.db.repo.OrderRepository",
+      "language": "python",
+      "file": "shop/db/repo.py",
+      "start_line": 4,
+      "end_line": 25,
+      "parent": "shop.db.repo",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 22,
+        "sloc": 19,
+        "complexity": 5,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.db.repo:OrderRepository.__init__",
+      "type": "method",
+      "name": "__init__",
+      "qualname": "shop.db.repo.OrderRepository.__init__",
+      "language": "python",
+      "file": "shop/db/repo.py",
+      "start_line": 5,
+      "end_line": 8,
+      "parent": "shop.db.repo:OrderRepository",
+      "signature": "def __init__(self, path: str=':memory:')",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [
+        "dunder"
+      ],
+      "metrics": {
+        "loc": 4,
+        "sloc": 4,
+        "complexity": 1,
+        "num_params": 1,
+        "num_branches": 0,
+        "fan_in": 2,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.db.repo:OrderRepository.next_id",
+      "type": "method",
+      "name": "next_id",
+      "qualname": "shop.db.repo.OrderRepository.next_id",
+      "language": "python",
+      "file": "shop/db/repo.py",
+      "start_line": 10,
+      "end_line": 13,
+      "parent": "shop.db.repo:OrderRepository",
+      "signature": "def next_id(self) -> int",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 4,
+        "sloc": 4,
+        "complexity": 1,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [
+        {
+          "type": "return",
+          "line": 13,
+          "end_line": 13,
+          "condition": "n",
+          "depth": 0,
+          "calls": []
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.db.repo:OrderRepository.save",
+      "type": "method",
+      "name": "save",
+      "qualname": "shop.db.repo.OrderRepository.save",
+      "language": "python",
+      "file": "shop/db/repo.py",
+      "start_line": 15,
+      "end_line": 22,
+      "parent": "shop.db.repo:OrderRepository",
+      "signature": "def save(self, order)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 8,
+        "sloc": 8,
+        "complexity": 2,
+        "num_params": 1,
+        "num_branches": 3,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [
+        {
+          "type": "try",
+          "line": 16,
+          "end_line": 18,
+          "condition": null,
+          "depth": 0,
+          "calls": [
+            "self.conn.execute"
+          ]
+        },
+        {
+          "type": "except",
+          "line": 19,
+          "end_line": 20,
+          "condition": "sqlite3.Error",
+          "depth": 0,
+          "calls": [
+            "RuntimeError"
+          ]
+        },
+        {
+          "type": "raise",
+          "line": 20,
+          "end_line": 20,
+          "condition": "RuntimeError('db failure')",
+          "depth": 1,
+          "calls": [
+            "RuntimeError"
+          ]
+        },
+        {
+          "type": "finally",
+          "line": 21,
+          "end_line": 22,
+          "condition": null,
+          "depth": 0,
+          "calls": [
+            "self.conn.commit"
+          ]
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.db.repo:OrderRepository.get",
+      "type": "method",
+      "name": "get",
+      "qualname": "shop.db.repo.OrderRepository.get",
+      "language": "python",
+      "file": "shop/db/repo.py",
+      "start_line": 24,
+      "end_line": 25,
+      "parent": "shop.db.repo:OrderRepository",
+      "signature": "def get(self, order_id)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 2,
+        "sloc": 2,
+        "complexity": 1,
+        "num_params": 1,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [
+        {
+          "type": "return",
+          "line": 25,
+          "end_line": 25,
+          "condition": "self._rows.get(order_id)",
+          "depth": 0,
+          "calls": [
+            "self._rows.get"
+          ]
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.services",
+      "type": "module",
+      "name": "services",
+      "qualname": "shop.services",
+      "language": "python",
+      "file": "shop/services/__init__.py",
+      "start_line": 1,
+      "end_line": 1,
+      "parent": "pkg:shop/services",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [
+        "package-init"
+      ],
+      "metrics": {
+        "loc": 0,
+        "sloc": 0,
+        "complexity": 1,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.orders",
+      "type": "module",
+      "name": "orders",
+      "qualname": "shop.services.orders",
+      "language": "python",
+      "file": "shop/services/orders.py",
+      "start_line": 1,
+      "end_line": 37,
+      "parent": "pkg:shop/services",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 37,
+        "sloc": 29,
+        "complexity": 10,
+        "num_params": 0,
+        "num_branches": 8,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.orders:BaseService",
+      "type": "class",
+      "name": "BaseService",
+      "qualname": "shop.services.orders.BaseService",
+      "language": "python",
+      "file": "shop/services/orders.py",
+      "start_line": 6,
+      "end_line": 8,
+      "parent": "shop.services.orders",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 3,
+        "sloc": 3,
+        "complexity": 1,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.orders:BaseService.log",
+      "type": "method",
+      "name": "log",
+      "qualname": "shop.services.orders.BaseService.log",
+      "language": "python",
+      "file": "shop/services/orders.py",
+      "start_line": 7,
+      "end_line": 8,
+      "parent": "shop.services.orders:BaseService",
+      "signature": "def log(self, msg: str)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 2,
+        "sloc": 2,
+        "complexity": 1,
+        "num_params": 1,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.orders:OrderService",
+      "type": "class",
+      "name": "OrderService",
+      "qualname": "shop.services.orders.OrderService",
+      "language": "python",
+      "file": "shop/services/orders.py",
+      "start_line": 11,
+      "end_line": 37,
+      "parent": "shop.services.orders",
+      "signature": null,
+      "docstring": "Business logic for orders.",
+      "decorators": [],
+      "bases": [
+        "BaseService"
+      ],
+      "tags": [],
+      "metrics": {
+        "loc": 27,
+        "sloc": 23,
+        "complexity": 8,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.orders:OrderService.__init__",
+      "type": "method",
+      "name": "__init__",
+      "qualname": "shop.services.orders.OrderService.__init__",
+      "language": "python",
+      "file": "shop/services/orders.py",
+      "start_line": 14,
+      "end_line": 15,
+      "parent": "shop.services.orders:OrderService",
+      "signature": "def __init__(self, repo: OrderRepository)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [
+        "dunder"
+      ],
+      "metrics": {
+        "loc": 2,
+        "sloc": 2,
+        "complexity": 1,
+        "num_params": 1,
+        "num_branches": 0,
+        "fan_in": 2,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.orders:OrderService.place",
+      "type": "method",
+      "name": "place",
+      "qualname": "shop.services.orders.OrderService.place",
+      "language": "python",
+      "file": "shop/services/orders.py",
+      "start_line": 17,
+      "end_line": 29,
+      "parent": "shop.services.orders:OrderService",
+      "signature": "def place(self, user_id: int, items: list) -> Order",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 13,
+        "sloc": 13,
+        "complexity": 3,
+        "num_params": 2,
+        "num_branches": 3,
+        "fan_in": 3,
+        "fan_out": 7
+      },
+      "branches": [
+        {
+          "type": "if",
+          "line": 20,
+          "end_line": 21,
+          "condition": "total > 1000",
+          "depth": 0,
+          "calls": [
+            "pricing.apply_discount"
+          ]
+        },
+        {
+          "type": "elif",
+          "line": 22,
+          "end_line": 23,
+          "condition": "total < 10",
+          "depth": 0,
+          "calls": [
+            "self.log"
+          ]
+        },
+        {
+          "type": "else",
+          "line": 24,
+          "end_line": 25,
+          "condition": null,
+          "depth": 0,
+          "calls": []
+        },
+        {
+          "type": "return",
+          "line": 29,
+          "end_line": 29,
+          "condition": "order",
+          "depth": 0,
+          "calls": []
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.orders:OrderService.find",
+      "type": "method",
+      "name": "find",
+      "qualname": "shop.services.orders.OrderService.find",
+      "language": "python",
+      "file": "shop/services/orders.py",
+      "start_line": 31,
+      "end_line": 32,
+      "parent": "shop.services.orders:OrderService",
+      "signature": "def find(self, order_id: int)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 2,
+        "sloc": 2,
+        "complexity": 1,
+        "num_params": 1,
+        "num_branches": 0,
+        "fan_in": 2,
+        "fan_out": 1
+      },
+      "branches": [
+        {
+          "type": "return",
+          "line": 32,
+          "end_line": 32,
+          "condition": "self.repo.get(order_id)",
+          "depth": 0,
+          "calls": [
+            "self.repo.get"
+          ]
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.orders:OrderService.validate",
+      "type": "method",
+      "name": "validate",
+      "qualname": "shop.services.orders.OrderService.validate",
+      "language": "python",
+      "file": "shop/services/orders.py",
+      "start_line": 34,
+      "end_line": 37,
+      "parent": "shop.services.orders:OrderService",
+      "signature": "def validate(self, items)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 4,
+        "sloc": 4,
+        "complexity": 3,
+        "num_params": 1,
+        "num_branches": 2,
+        "fan_in": 1,
+        "fan_out": 1
+      },
+      "branches": [
+        {
+          "type": "for",
+          "line": 35,
+          "end_line": 37,
+          "condition": "item in items",
+          "depth": 0,
+          "calls": [
+            "item.get"
+          ]
+        },
+        {
+          "type": "if",
+          "line": 36,
+          "end_line": 37,
+          "condition": "item.get('qty', 0) <= 0",
+          "depth": 1,
+          "calls": [
+            "item.get",
+            "ValidationError"
+          ]
+        },
+        {
+          "type": "raise",
+          "line": 37,
+          "end_line": 37,
+          "condition": "ValidationError('bad qty')",
+          "depth": 2,
+          "calls": [
+            "ValidationError"
+          ]
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.payments",
+      "type": "module",
+      "name": "payments",
+      "qualname": "shop.services.payments",
+      "language": "python",
+      "file": "shop/services/payments.py",
+      "start_line": 1,
+      "end_line": 6,
+      "parent": "pkg:shop/services",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 6,
+        "sloc": 4,
+        "complexity": 3,
+        "num_params": 0,
+        "num_branches": 2,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.payments:pay_card",
+      "type": "function",
+      "name": "pay_card",
+      "qualname": "shop.services.payments.pay_card",
+      "language": "python",
+      "file": "shop/services/payments.py",
+      "start_line": 1,
+      "end_line": 2,
+      "parent": "shop.services.payments",
+      "signature": "def pay_card(order)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 2,
+        "sloc": 2,
+        "complexity": 1,
+        "num_params": 1,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [
+        {
+          "type": "return",
+          "line": 2,
+          "end_line": 2,
+          "condition": "{'ok': True, 'via': 'card', 'order': order.id}",
+          "depth": 0,
+          "calls": []
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.payments:pay_upi",
+      "type": "function",
+      "name": "pay_upi",
+      "qualname": "shop.services.payments.pay_upi",
+      "language": "python",
+      "file": "shop/services/payments.py",
+      "start_line": 5,
+      "end_line": 6,
+      "parent": "shop.services.payments",
+      "signature": "def pay_upi(order)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 2,
+        "sloc": 2,
+        "complexity": 1,
+        "num_params": 1,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [
+        {
+          "type": "return",
+          "line": 6,
+          "end_line": 6,
+          "condition": "{'ok': True, 'via': 'upi', 'order': order.id}",
+          "depth": 0,
+          "calls": []
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.pricing",
+      "type": "module",
+      "name": "pricing",
+      "qualname": "shop.services.pricing",
+      "language": "python",
+      "file": "shop/services/pricing.py",
+      "start_line": 1,
+      "end_line": 10,
+      "parent": "pkg:shop/services",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 10,
+        "sloc": 6,
+        "complexity": 4,
+        "num_params": 0,
+        "num_branches": 2,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.pricing:compute_total",
+      "type": "function",
+      "name": "compute_total",
+      "qualname": "shop.services.pricing.compute_total",
+      "language": "python",
+      "file": "shop/services/pricing.py",
+      "start_line": 4,
+      "end_line": 6,
+      "parent": "shop.services.pricing",
+      "signature": "def compute_total(items)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 3,
+        "sloc": 3,
+        "complexity": 2,
+        "num_params": 1,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [
+        {
+          "type": "return",
+          "line": 6,
+          "end_line": 6,
+          "condition": "round(subtotal * (1 + TAX), 2)",
+          "depth": 0,
+          "calls": [
+            "round"
+          ]
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "shop.services.pricing:apply_discount",
+      "type": "function",
+      "name": "apply_discount",
+      "qualname": "shop.services.pricing.apply_discount",
+      "language": "python",
+      "file": "shop/services/pricing.py",
+      "start_line": 9,
+      "end_line": 10,
+      "parent": "shop.services.pricing",
+      "signature": "def apply_discount(total, rate)",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 2,
+        "sloc": 2,
+        "complexity": 1,
+        "num_params": 2,
+        "num_branches": 0,
+        "fan_in": 1,
+        "fan_out": 0
+      },
+      "branches": [
+        {
+          "type": "return",
+          "line": 10,
+          "end_line": 10,
+          "condition": "round(total * (1 - rate), 2)",
+          "depth": 0,
+          "calls": [
+            "round"
+          ]
+        }
+      ],
+      "is_async": false
+    },
+    {
+      "id": "tests.test_orders",
+      "type": "module",
+      "name": "test_orders",
+      "qualname": "tests.test_orders",
+      "language": "python",
+      "file": "tests/test_orders.py",
+      "start_line": 1,
+      "end_line": 7,
+      "parent": "pkg:tests",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [
+        "test"
+      ],
+      "metrics": {
+        "loc": 7,
+        "sloc": 5,
+        "complexity": 3,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "tests.test_orders:test_place",
+      "type": "function",
+      "name": "test_place",
+      "qualname": "tests.test_orders.test_place",
+      "language": "python",
+      "file": "tests/test_orders.py",
+      "start_line": 5,
+      "end_line": 7,
+      "parent": "tests.test_orders",
+      "signature": "def test_place()",
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [
+        "test"
+      ],
+      "metrics": {
+        "loc": 3,
+        "sloc": 3,
+        "complexity": 2,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 3
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "pkg:shop",
+      "type": "package",
+      "name": "shop",
+      "qualname": "shop",
+      "language": "",
+      "file": "shop",
+      "start_line": null,
+      "end_line": null,
+      "parent": null,
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 126,
+        "sloc": 95,
+        "complexity": 33,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "pkg:shop/db",
+      "type": "package",
+      "name": "db",
+      "qualname": "shop.db",
+      "language": "",
+      "file": "shop/db",
+      "start_line": null,
+      "end_line": null,
+      "parent": "pkg:shop",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 25,
+        "sloc": 20,
+        "complexity": 7,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "pkg:shop/services",
+      "type": "package",
+      "name": "services",
+      "qualname": "shop.services",
+      "language": "",
+      "file": "shop/services",
+      "start_line": null,
+      "end_line": null,
+      "parent": "pkg:shop",
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 53,
+        "sloc": 39,
+        "complexity": 18,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    },
+    {
+      "id": "pkg:tests",
+      "type": "package",
+      "name": "tests",
+      "qualname": "tests",
+      "language": "",
+      "file": "tests",
+      "start_line": null,
+      "end_line": null,
+      "parent": null,
+      "signature": null,
+      "docstring": null,
+      "decorators": [],
+      "bases": [],
+      "tags": [],
+      "metrics": {
+        "loc": 7,
+        "sloc": 5,
+        "complexity": 3,
+        "num_params": 0,
+        "num_branches": 0,
+        "fan_in": 0,
+        "fan_out": 0
+      },
+      "branches": [],
+      "is_async": false
+    }
+  ],
+  "edges": [
+    {
+      "id": "contains:main->main:main",
+      "source": "main",
+      "target": "main:main",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop->shop",
+      "source": "pkg:shop",
+      "target": "shop",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop->shop.api",
+      "source": "pkg:shop",
+      "target": "shop.api",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.api->shop.api:create_order",
+      "source": "shop.api",
+      "target": "shop.api:create_order",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.api->shop.api:get_order",
+      "source": "shop.api",
+      "target": "shop.api:get_order",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.api->shop.api:pay",
+      "source": "shop.api",
+      "target": "shop.api:pay",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop->shop.models",
+      "source": "pkg:shop",
+      "target": "shop.models",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.models->shop.models:Order",
+      "source": "shop.models",
+      "target": "shop.models:Order",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.models->shop.models:ValidationError",
+      "source": "shop.models",
+      "target": "shop.models:ValidationError",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop/db->shop.db",
+      "source": "pkg:shop/db",
+      "target": "shop.db",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop/db->shop.db.repo",
+      "source": "pkg:shop/db",
+      "target": "shop.db.repo",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.db.repo->shop.db.repo:OrderRepository",
+      "source": "shop.db.repo",
+      "target": "shop.db.repo:OrderRepository",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.db.repo:OrderRepository->shop.db.repo:OrderRepository.__init__",
+      "source": "shop.db.repo:OrderRepository",
+      "target": "shop.db.repo:OrderRepository.__init__",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.db.repo:OrderRepository->shop.db.repo:OrderRepository.next_id",
+      "source": "shop.db.repo:OrderRepository",
+      "target": "shop.db.repo:OrderRepository.next_id",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.db.repo:OrderRepository->shop.db.repo:OrderRepository.save",
+      "source": "shop.db.repo:OrderRepository",
+      "target": "shop.db.repo:OrderRepository.save",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.db.repo:OrderRepository->shop.db.repo:OrderRepository.get",
+      "source": "shop.db.repo:OrderRepository",
+      "target": "shop.db.repo:OrderRepository.get",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop/services->shop.services",
+      "source": "pkg:shop/services",
+      "target": "shop.services",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop/services->shop.services.orders",
+      "source": "pkg:shop/services",
+      "target": "shop.services.orders",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.orders->shop.services.orders:BaseService",
+      "source": "shop.services.orders",
+      "target": "shop.services.orders:BaseService",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.orders:BaseService->shop.services.orders:BaseService.log",
+      "source": "shop.services.orders:BaseService",
+      "target": "shop.services.orders:BaseService.log",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.orders->shop.services.orders:OrderService",
+      "source": "shop.services.orders",
+      "target": "shop.services.orders:OrderService",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.orders:OrderService->shop.services.orders:OrderService.__init__",
+      "source": "shop.services.orders:OrderService",
+      "target": "shop.services.orders:OrderService.__init__",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.orders:OrderService->shop.services.orders:OrderService.place",
+      "source": "shop.services.orders:OrderService",
+      "target": "shop.services.orders:OrderService.place",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.orders:OrderService->shop.services.orders:OrderService.find",
+      "source": "shop.services.orders:OrderService",
+      "target": "shop.services.orders:OrderService.find",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.orders:OrderService->shop.services.orders:OrderService.validate",
+      "source": "shop.services.orders:OrderService",
+      "target": "shop.services.orders:OrderService.validate",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop/services->shop.services.payments",
+      "source": "pkg:shop/services",
+      "target": "shop.services.payments",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.payments->shop.services.payments:pay_card",
+      "source": "shop.services.payments",
+      "target": "shop.services.payments:pay_card",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.payments->shop.services.payments:pay_upi",
+      "source": "shop.services.payments",
+      "target": "shop.services.payments:pay_upi",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop/services->shop.services.pricing",
+      "source": "pkg:shop/services",
+      "target": "shop.services.pricing",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.pricing->shop.services.pricing:compute_total",
+      "source": "shop.services.pricing",
+      "target": "shop.services.pricing:compute_total",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:shop.services.pricing->shop.services.pricing:apply_discount",
+      "source": "shop.services.pricing",
+      "target": "shop.services.pricing:apply_discount",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:tests->tests.test_orders",
+      "source": "pkg:tests",
+      "target": "tests.test_orders",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:tests.test_orders->tests.test_orders:test_place",
+      "source": "tests.test_orders",
+      "target": "tests.test_orders:test_place",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop->pkg:shop/db",
+      "source": "pkg:shop",
+      "target": "pkg:shop/db",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "contains:pkg:shop->pkg:shop/services",
+      "source": "pkg:shop",
+      "target": "pkg:shop/services",
+      "type": "contains",
+      "line": null,
+      "lines": [],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:main->shop.services.orders",
+      "source": "main",
+      "target": "shop.services.orders",
+      "type": "imports",
+      "line": 1,
+      "lines": [
+        1,
+        2
+      ],
+      "count": 2,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:shop->shop.services.orders",
+      "source": "shop",
+      "target": "shop.services.orders",
+      "type": "imports",
+      "line": 2,
+      "lines": [
+        2
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:shop.api->shop.services.orders",
+      "source": "shop.api",
+      "target": "shop.services.orders",
+      "type": "imports",
+      "line": 4,
+      "lines": [
+        4
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:shop.api->shop.services.payments",
+      "source": "shop.api",
+      "target": "shop.services.payments",
+      "type": "imports",
+      "line": 5,
+      "lines": [
+        5
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:shop.api->shop.db.repo",
+      "source": "shop.api",
+      "target": "shop.db.repo",
+      "type": "imports",
+      "line": 6,
+      "lines": [
+        6
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:shop.services.orders->shop.models",
+      "source": "shop.services.orders",
+      "target": "shop.models",
+      "type": "imports",
+      "line": 1,
+      "lines": [
+        1
+      ],
+      "count": 2,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:shop.services.orders->shop.db.repo",
+      "source": "shop.services.orders",
+      "target": "shop.db.repo",
+      "type": "imports",
+      "line": 2,
+      "lines": [
+        2
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:shop.services.orders->shop.services.pricing",
+      "source": "shop.services.orders",
+      "target": "shop.services.pricing",
+      "type": "imports",
+      "line": 3,
+      "lines": [
+        3
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:tests.test_orders->shop.services.orders",
+      "source": "tests.test_orders",
+      "target": "shop.services.orders",
+      "type": "imports",
+      "line": 1,
+      "lines": [
+        1
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "imports:tests.test_orders->shop.db.repo",
+      "source": "tests.test_orders",
+      "target": "shop.db.repo",
+      "type": "imports",
+      "line": 2,
+      "lines": [
+        2
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "inherits:shop.services.orders:OrderService->shop.services.orders:BaseService",
+      "source": "shop.services.orders:OrderService",
+      "target": "shop.services.orders:BaseService",
+      "type": "inherits",
+      "line": 11,
+      "lines": [
+        11
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": null
+    },
+    {
+      "id": "calls:main:main->shop.services.orders:OrderService.place",
+      "source": "main:main",
+      "target": "shop.services.orders:OrderService.place",
+      "type": "calls",
+      "line": 6,
+      "lines": [
+        6
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "import"
+    },
+    {
+      "id": "calls:main->main:main",
+      "source": "main",
+      "target": "main:main",
+      "type": "calls",
+      "line": 11,
+      "lines": [
+        11
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "local"
+    },
+    {
+      "id": "calls:shop.api:create_order->shop.services.orders:OrderService.place",
+      "source": "shop.api:create_order",
+      "target": "shop.services.orders:OrderService.place",
+      "type": "calls",
+      "line": 16,
+      "lines": [
+        16
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "import"
+    },
+    {
+      "id": "calls:shop.api:get_order->shop.services.orders:OrderService.find",
+      "source": "shop.api:get_order",
+      "target": "shop.services.orders:OrderService.find",
+      "type": "calls",
+      "line": 22,
+      "lines": [
+        22
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "import"
+    },
+    {
+      "id": "calls:shop.api:pay->shop.services.orders:OrderService.find",
+      "source": "shop.api:pay",
+      "target": "shop.services.orders:OrderService.find",
+      "type": "calls",
+      "line": 30,
+      "lines": [
+        30
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "import"
+    },
+    {
+      "id": "calls:shop.api:pay->shop.services.payments:pay_card",
+      "source": "shop.api:pay",
+      "target": "shop.services.payments:pay_card",
+      "type": "calls",
+      "line": 31,
+      "lines": [
+        31
+      ],
+      "count": 1,
+      "uncertain": true,
+      "confidence": 0.5,
+      "reason": "dynamic-getattr"
+    },
+    {
+      "id": "calls:shop.api:pay->shop.services.payments:pay_upi",
+      "source": "shop.api:pay",
+      "target": "shop.services.payments:pay_upi",
+      "type": "calls",
+      "line": 31,
+      "lines": [
+        31
+      ],
+      "count": 1,
+      "uncertain": true,
+      "confidence": 0.5,
+      "reason": "dynamic-getattr"
+    },
+    {
+      "id": "calls:shop.api->shop.services.orders:OrderService.__init__",
+      "source": "shop.api",
+      "target": "shop.services.orders:OrderService.__init__",
+      "type": "calls",
+      "line": 9,
+      "lines": [
+        9
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "instantiation"
+    },
+    {
+      "id": "calls:shop.api->shop.db.repo:OrderRepository.__init__",
+      "source": "shop.api",
+      "target": "shop.db.repo:OrderRepository.__init__",
+      "type": "calls",
+      "line": 9,
+      "lines": [
+        9
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "instantiation"
+    },
+    {
+      "id": "calls:shop.services.orders:OrderService.place->shop.services.orders:OrderService.validate",
+      "source": "shop.services.orders:OrderService.place",
+      "target": "shop.services.orders:OrderService.validate",
+      "type": "calls",
+      "line": 18,
+      "lines": [
+        18
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "self-method"
+    },
+    {
+      "id": "calls:shop.services.orders:OrderService.place->shop.services.pricing:compute_total",
+      "source": "shop.services.orders:OrderService.place",
+      "target": "shop.services.pricing:compute_total",
+      "type": "calls",
+      "line": 19,
+      "lines": [
+        19
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "import"
+    },
+    {
+      "id": "calls:shop.services.orders:OrderService.place->shop.services.pricing:apply_discount",
+      "source": "shop.services.orders:OrderService.place",
+      "target": "shop.services.pricing:apply_discount",
+      "type": "calls",
+      "line": 21,
+      "lines": [
+        21
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "import"
+    },
+    {
+      "id": "calls:shop.services.orders:OrderService.place->shop.services.orders:BaseService.log",
+      "source": "shop.services.orders:OrderService.place",
+      "target": "shop.services.orders:BaseService.log",
+      "type": "calls",
+      "line": 23,
+      "lines": [
+        23,
+        28
+      ],
+      "count": 2,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "self-method"
+    },
+    {
+      "id": "calls:shop.services.orders:OrderService.place->shop.models:Order",
+      "source": "shop.services.orders:OrderService.place",
+      "target": "shop.models:Order",
+      "type": "calls",
+      "line": 26,
+      "lines": [
+        26
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "instantiation"
+    },
+    {
+      "id": "calls:shop.services.orders:OrderService.place->shop.db.repo:OrderRepository.next_id",
+      "source": "shop.services.orders:OrderService.place",
+      "target": "shop.db.repo:OrderRepository.next_id",
+      "type": "calls",
+      "line": 26,
+      "lines": [
+        26
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "self-method"
+    },
+    {
+      "id": "calls:shop.services.orders:OrderService.place->shop.db.repo:OrderRepository.save",
+      "source": "shop.services.orders:OrderService.place",
+      "target": "shop.db.repo:OrderRepository.save",
+      "type": "calls",
+      "line": 27,
+      "lines": [
+        27
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "self-method"
+    },
+    {
+      "id": "calls:shop.services.orders:OrderService.find->shop.db.repo:OrderRepository.get",
+      "source": "shop.services.orders:OrderService.find",
+      "target": "shop.db.repo:OrderRepository.get",
+      "type": "calls",
+      "line": 32,
+      "lines": [
+        32
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "self-method"
+    },
+    {
+      "id": "calls:shop.services.orders:OrderService.validate->shop.models:ValidationError",
+      "source": "shop.services.orders:OrderService.validate",
+      "target": "shop.models:ValidationError",
+      "type": "calls",
+      "line": 37,
+      "lines": [
+        37
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "instantiation"
+    },
+    {
+      "id": "calls:tests.test_orders:test_place->shop.services.orders:OrderService.__init__",
+      "source": "tests.test_orders:test_place",
+      "target": "shop.services.orders:OrderService.__init__",
+      "type": "calls",
+      "line": 6,
+      "lines": [
+        6
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "instantiation"
+    },
+    {
+      "id": "calls:tests.test_orders:test_place->shop.db.repo:OrderRepository.__init__",
+      "source": "tests.test_orders:test_place",
+      "target": "shop.db.repo:OrderRepository.__init__",
+      "type": "calls",
+      "line": 6,
+      "lines": [
+        6
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "instantiation"
+    },
+    {
+      "id": "calls:tests.test_orders:test_place->shop.services.orders:OrderService.place",
+      "source": "tests.test_orders:test_place",
+      "target": "shop.services.orders:OrderService.place",
+      "type": "calls",
+      "line": 7,
+      "lines": [
+        7
+      ],
+      "count": 1,
+      "uncertain": false,
+      "confidence": 1.0,
+      "reason": "typed-receiver"
+    }
+  ],
+  "files": [
+    {
+      "path": "main.py",
+      "language": "python",
+      "loc": 11,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "shop/__init__.py",
+      "language": "python",
+      "loc": 2,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "shop/api.py",
+      "language": "python",
+      "loc": 32,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "shop/models.py",
+      "language": "python",
+      "loc": 14,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "shop/db/__init__.py",
+      "language": "python",
+      "loc": 0,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "shop/db/repo.py",
+      "language": "python",
+      "loc": 25,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "shop/services/__init__.py",
+      "language": "python",
+      "loc": 0,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "shop/services/orders.py",
+      "language": "python",
+      "loc": 37,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "shop/services/payments.py",
+      "language": "python",
+      "loc": 6,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "shop/services/pricing.py",
+      "language": "python",
+      "loc": 10,
+      "parsed": true,
+      "error": null
+    },
+    {
+      "path": "tests/test_orders.py",
+      "language": "python",
+      "loc": 7,
+      "parsed": true,
+      "error": null
+    }
+  ],
+  "stats": {
+    "files": 11,
+    "parsed_files": 11,
+    "modules": 11,
+    "classes": 5,
+    "functions": 9,
+    "methods": 9,
+    "edges": 67,
+    "call_edges": 21,
+    "uncertain_edges": 2,
+    "unresolved_calls": 18,
+    "total_loc": 144,
+    "languages": {
+      "python": 11
+    }
+  },
+  "unresolved": [
+    {
+      "caller": "main:main",
+      "name": "print",
+      "line": 7,
+      "kind": "builtin"
+    },
+    {
+      "caller": "shop.api:create_order",
+      "name": "payload.get",
+      "line": 14,
+      "kind": "unknown"
+    },
+    {
+      "caller": "shop.api:create_order",
+      "name": "HTTPException",
+      "line": 15,
+      "kind": "external"
+    },
+    {
+      "caller": "shop.api:get_order",
+      "name": "HTTPException",
+      "line": 24,
+      "kind": "external"
+    },
+    {
+      "caller": "shop.api:pay",
+      "name": "getattr",
+      "line": 31,
+      "kind": "builtin"
+    },
+    {
+      "caller": "shop.api:pay",
+      "name": "handler",
+      "line": 32,
+      "kind": "unknown"
+    },
+    {
+      "caller": "shop.api",
+      "name": "FastAPI",
+      "line": 8,
+      "kind": "external"
+    },
+    {
+      "caller": "shop.db.repo:OrderRepository.__init__",
+      "name": "sqlite3.connect",
+      "line": 6,
+      "kind": "external"
+    },
+    {
+      "caller": "shop.db.repo:OrderRepository.save",
+      "name": "self.conn.execute",
+      "line": 18,
+      "kind": "unknown"
+    },
+    {
+      "caller": "shop.db.repo:OrderRepository.save",
+      "name": "RuntimeError",
+      "line": 20,
+      "kind": "builtin"
+    },
+    {
+      "caller": "shop.db.repo:OrderRepository.save",
+      "name": "self.conn.commit",
+      "line": 22,
+      "kind": "unknown"
+    },
+    {
+      "caller": "shop.db.repo:OrderRepository.get",
+      "name": "self._rows.get",
+      "line": 25,
+      "kind": "unknown"
+    },
+    {
+      "caller": "shop.services.orders:BaseService.log",
+      "name": "print",
+      "line": 8,
+      "kind": "builtin"
+    },
+    {
+      "caller": "shop.services.orders:BaseService.log",
+      "name": "type",
+      "line": 8,
+      "kind": "builtin"
+    },
+    {
+      "caller": "shop.services.orders:OrderService.validate",
+      "name": "item.get",
+      "line": 36,
+      "kind": "unknown"
+    },
+    {
+      "caller": "shop.services.pricing:compute_total",
+      "name": "sum",
+      "line": 5,
+      "kind": "builtin"
+    },
+    {
+      "caller": "shop.services.pricing:compute_total",
+      "name": "round",
+      "line": 6,
+      "kind": "builtin"
+    },
+    {
+      "caller": "shop.services.pricing:apply_discount",
+      "name": "round",
+      "line": 10,
+      "kind": "builtin"
+    }
+  ],
+  "warnings": []
+}
