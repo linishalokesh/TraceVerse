@@ -23,7 +23,9 @@ import {
   FileCode,
   AlertTriangle,
   CheckCircle,
-  Zap
+  Zap,
+  Maximize2,
+  Minimize2
 } from "lucide-react";
 
 import {
@@ -37,15 +39,21 @@ import { useGraph } from "../context/useGraph";
 import "@xyflow/react/dist/style.css";
 import "./LiveReplay.css";
 
+/* =========================================
+   TRACEVERSE THEME
+========================================= */
+
 const COLORS = {
-  pending: "#475569",
+  pending: "#71717a",
   active: "#38bdf8",
-  completed: "#22c55e",
-  failed: "#ef4444",
-  visited: "#a78bfa"
+  completed: "#34d399",
+  failed: "#f87171",
+  visited: "#b4a0d6"
 };
 
-// Identify resolved call relationships
+/* =========================================
+   CALL DEPENDENCIES
+========================================= */
 
 function isCallEdge(edge) {
   const type =
@@ -59,7 +67,9 @@ function isCallEdge(edge) {
   );
 }
 
-// Custom execution graph node
+/* =========================================
+   CUSTOM EXECUTION NODE
+========================================= */
 
 function ExecutionNode({ data }) {
   return (
@@ -103,39 +113,32 @@ const nodeTypes = {
   executionNode: ExecutionNode
 };
 
-// Generate graph nodes
+/* =========================================
+   GENERATE GRAPH NODES
+========================================= */
 
 function createNodes(graph, executionState) {
   return graph.nodes.map((node, index) => {
     let status = "pending";
 
-    if (
-      executionState.visitedNodes.has(node.id)
-    ) {
+    if (executionState.visitedNodes.has(node.id)) {
       status = "visited";
     }
 
-    if (
-      executionState.completedNodes.has(node.id)
-    ) {
+    if (executionState.completedNodes.has(node.id)) {
       status = "completed";
     }
 
-    if (
-      executionState.activeNode === node.id
-    ) {
+    if (executionState.activeNode === node.id) {
       status = "active";
     }
 
-    if (
-      executionState.failedNodes.has(node.id)
-    ) {
+    if (executionState.failedNodes.has(node.id)) {
       status = "failed";
     }
 
     return {
       id: node.id,
-
       type: "executionNode",
 
       position: {
@@ -153,7 +156,9 @@ function createNodes(graph, executionState) {
   });
 }
 
-// Generate graph connections
+/* =========================================
+   GENERATE GRAPH CONNECTIONS
+========================================= */
 
 function createEdges(graph, executionState) {
   return graph.edges.map((edge) => {
@@ -164,30 +169,22 @@ function createEdges(graph, executionState) {
       executionState.traversedEdges.has(edge.id);
 
     const color = active
-      ? "#38bdf8"
+      ? COLORS.active
       : traversed
-        ? "#22c55e"
-        : "#334155";
+        ? COLORS.completed
+        : "#52525b";
 
     return {
       id: edge.id,
-
       source: edge.source,
-
       target: edge.target,
-
       type: "smoothstep",
-
       animated: active,
 
       style: {
         stroke: color,
-
         strokeWidth: active ? 3 : 1.5,
-
-        opacity: traversed || active
-          ? 1
-          : 0.45
+        opacity: traversed || active ? 1 : 0.45
       },
 
       markerEnd: {
@@ -198,11 +195,12 @@ function createEdges(graph, executionState) {
   });
 }
 
-// Find symbols reachable from selected entry point
+/* =========================================
+   REACHABLE SYMBOLS
+========================================= */
 
 function getReachableNodes(graph, startId) {
   const visited = new Set();
-
   const adjacency = new Map();
 
   graph.edges.forEach((edge) => {
@@ -210,9 +208,7 @@ function getReachableNodes(graph, startId) {
       adjacency.set(edge.source, []);
     }
 
-    adjacency.get(edge.source).push(
-      edge.target
-    );
+    adjacency.get(edge.source).push(edge.target);
   });
 
   const queue = startId ? [startId] : [];
@@ -243,34 +239,70 @@ function getReachableNodes(graph, startId) {
   );
 }
 
-// Main component
+/* =========================================
+   MAIN COMPONENT
+========================================= */
 
 export default function VisualExecutionReplay({
   graph
 }) {
   const { navigateToLocation } = useGraph();
 
-  // Use resolved call dependencies only
+  /* FULL WINDOW VIEW */
+
+  const [isFullscreen, setIsFullscreen] =
+    useState(false);
+
+  function toggleFullscreen() {
+    setIsFullscreen((previous) => !previous);
+  }
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setIsFullscreen(false);
+      }
+    }
+
+    window.addEventListener(
+      "keydown",
+      handleKeyDown
+    );
+
+    return () => {
+      window.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
+    };
+  }, [isFullscreen]);
+
+  /* RESOLVED EXECUTION GRAPH */
 
   const executionGraph = useMemo(
     () => ({
       ...graph,
-
       edges: graph.edges.filter(isCallEdge)
     }),
     [graph]
   );
 
-  // Available repository entry points
+  /* AVAILABLE ENTRY POINTS */
 
   const entryNodes = useMemo(() => {
     return graph.nodes
-      .filter((node) =>
-        !node.nodeType &&
-        node.file &&
-        ["function", "method", "procedure", "module"].includes(
-          node.type || node.kind
-        )
+      .filter(
+        (node) =>
+          !node.nodeType &&
+          node.file &&
+          [
+            "function",
+            "method",
+            "procedure",
+            "module"
+          ].includes(node.type || node.kind)
       )
       .sort((a, b) => {
         const aEntry =
@@ -282,6 +314,8 @@ export default function VisualExecutionReplay({
         return bEntry - aEntry;
       });
   }, [graph]);
+
+  /* EXECUTION STATE */
 
   const [startId, setStartId] = useState(
     entryNodes[0]?.id || ""
@@ -305,9 +339,18 @@ export default function VisualExecutionReplay({
   const [inspectedId, setInspectedId] =
     useState(null);
 
+  /* RESET WHEN REPOSITORY CHANGES */
 
+  useEffect(() => {
+    setStartId(entryNodes[0]?.id || "");
+    setScenario("success");
+    setEvents([]);
+    setCurrentStep(-1);
+    setIsPlaying(false);
+    setInspectedId(null);
+  }, [graph, entryNodes]);
 
-  // Find reachable symbols for failure scenarios
+  /* REACHABLE FAILURE SCENARIOS */
 
   const reachableNodes = useMemo(
     () =>
@@ -318,14 +361,14 @@ export default function VisualExecutionReplay({
     [executionGraph, startId]
   );
 
-
-
   const validScenario =
     scenario === "success" ||
     scenario === "failure" ||
-    reachableNodes.some(node => scenario === "fail:" + node.id);
+    reachableNodes.some(
+      (node) => scenario === "fail:" + node.id
+    );
 
-  // Calculate current execution state
+  /* EXECUTION STATE CALCULATION */
 
   const executionState = useMemo(
     () =>
@@ -336,7 +379,7 @@ export default function VisualExecutionReplay({
     [events, currentStep]
   );
 
-  // Calculate execution metrics
+  /* EXECUTION METRICS */
 
   const metrics = useMemo(
     () =>
@@ -345,6 +388,8 @@ export default function VisualExecutionReplay({
       ),
     [executionState]
   );
+
+  /* GRAPH NODES AND EDGES */
 
   const nodes = useMemo(
     () =>
@@ -389,7 +434,7 @@ export default function VisualExecutionReplay({
     (node) => node.id === startId
   );
 
-  // Automatic execution playback
+  /* AUTOMATIC PLAYBACK */
 
   useEffect(() => {
     if (!isPlaying || !events.length) {
@@ -401,14 +446,16 @@ export default function VisualExecutionReplay({
     }
 
     const timer = setTimeout(() => {
-      if (currentStep + 1 >= events.length - 1) setIsPlaying(false);
+      if (currentStep + 1 >= events.length - 1) {
+        setIsPlaying(false);
+      }
+
       setCurrentStep(
         (step) => step + 1
       );
     }, 650 / speed);
 
     return () => clearTimeout(timer);
-
   }, [
     isPlaying,
     currentStep,
@@ -416,7 +463,7 @@ export default function VisualExecutionReplay({
     speed
   ]);
 
-  // Start execution simulation
+  /* START EXECUTION */
 
   function startExecution() {
     if (!validEntry || !validScenario) {
@@ -438,11 +485,11 @@ export default function VisualExecutionReplay({
     setInspectedId(null);
 
     setIsPlaying(
-      trace.length > 0
+      trace.length > 1
     );
   }
 
-  // Play and pause execution
+  /* PLAY AND PAUSE */
 
   function togglePlayback() {
     if (!events.length) {
@@ -452,7 +499,7 @@ export default function VisualExecutionReplay({
 
     if (finished) {
       setCurrentStep(0);
-      setIsPlaying(true);
+      setIsPlaying(events.length > 1);
       return;
     }
 
@@ -461,19 +508,16 @@ export default function VisualExecutionReplay({
     );
   }
 
-  // Reset execution
+  /* RESET EXECUTION */
 
   function resetExecution() {
     setIsPlaying(false);
-
     setEvents([]);
-
     setCurrentStep(-1);
-
     setInspectedId(null);
   }
 
-  // Move to next execution event
+  /* NEXT EVENT */
 
   function stepForward() {
     if (!events.length) return;
@@ -488,7 +532,7 @@ export default function VisualExecutionReplay({
     );
   }
 
-  // Move to previous execution event
+  /* PREVIOUS EVENT */
 
   function stepBackward() {
     if (!events.length) return;
@@ -500,7 +544,7 @@ export default function VisualExecutionReplay({
     );
   }
 
-  // Navigate to actual source code line
+  /* OPEN ACTUAL SOURCE CODE */
 
   function openSource(node) {
     if (!node?.file) return;
@@ -512,6 +556,8 @@ export default function VisualExecutionReplay({
           1
         : node.start_line || 1;
 
+    setIsFullscreen(false);
+
     navigateToLocation(
       node.file,
       line,
@@ -519,10 +565,18 @@ export default function VisualExecutionReplay({
     );
   }
 
-  return (
-    <div className="replay-page">
+  /* =========================================
+     USER INTERFACE
+  ========================================= */
 
-      {/* Page header */}
+  return (
+    <div
+      className={`replay-page ${
+        isFullscreen ? "replay-fullscreen" : ""
+      }`}
+    >
+
+      {/* PAGE HEADER */}
 
       <header className="replay-heading">
 
@@ -542,19 +596,45 @@ export default function VisualExecutionReplay({
 
         </div>
 
-        <span className="replay-badge">
+        <div className="replay-header-actions">
 
-          <i />
+          <span className="replay-badge">
 
-          {graph.repository?.isMock
-            ? "SAMPLE SIMULATION"
-            : "REPOSITORY SIMULATION"}
+            <i />
 
-        </span>
+            {graph.repository?.isMock
+              ? "SAMPLE SIMULATION"
+              : "REPOSITORY SIMULATION"}
+
+          </span>
+
+          <button
+            type="button"
+            className="replay-fullscreen-button"
+            onClick={toggleFullscreen}
+            aria-pressed={isFullscreen}
+            title={
+              isFullscreen
+                ? "Exit Full Window (Esc)"
+                : "Open Full Window View"
+            }
+          >
+
+            {isFullscreen
+              ? <Minimize2 size={15} />
+              : <Maximize2 size={15} />}
+
+            {isFullscreen
+              ? "Exit Full Window"
+              : "Full Window View"}
+
+          </button>
+
+        </div>
 
       </header>
 
-      {/* Statistics */}
+      {/* STATISTICS */}
 
       <div className="replay-stats">
 
@@ -603,8 +683,8 @@ export default function VisualExecutionReplay({
           <strong
             style={{
               color: metrics.errors
-                ? "#ef4444"
-                : "#22c55e"
+                ? COLORS.failed
+                : COLORS.completed
             }}
           >
             {metrics.errors}
@@ -614,7 +694,7 @@ export default function VisualExecutionReplay({
 
       </div>
 
-      {/* Execution configuration */}
+      {/* EXECUTION CONFIGURATION */}
 
       <section className="replay-config">
 
@@ -665,6 +745,7 @@ export default function VisualExecutionReplay({
 
           <select
             value={scenario}
+            disabled={!validEntry}
             onChange={(event) => {
               setScenario(event.target.value);
               resetExecution();
@@ -679,10 +760,19 @@ export default function VisualExecutionReplay({
               Simulated entry-point failure
             </option>
 
-            {reachableNodes.map(node => (
-              <option key={node.id} value={"fail:" + node.id}>
-                Fail at {node.label || node.name} · {node.file}:{node.start_line}
+            {reachableNodes.map((node) => (
+
+              <option
+                key={node.id}
+                value={"fail:" + node.id}
+              >
+
+                Fail at {node.label || node.name}
+                {" · "}
+                {node.file}:{node.start_line}
+
               </option>
+
             ))}
 
           </select>
@@ -706,7 +796,7 @@ export default function VisualExecutionReplay({
 
       </section>
 
-      {/* Execution workspace */}
+      {/* EXECUTION WORKSPACE */}
 
       <div className="replay-workspace">
 
@@ -742,12 +832,15 @@ export default function VisualExecutionReplay({
 
           </div>
 
+          {/* REACT FLOW GRAPH */}
+
           <div className="replay-graph">
 
             <ReactFlow
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
+              colorMode="dark"
               fitView
               fitViewOptions={{
                 padding: 0.25
@@ -764,8 +857,8 @@ export default function VisualExecutionReplay({
             >
 
               <Background
-                color="#334155"
-                gap={24}
+                color="#35353b"
+                gap={22}
                 size={1}
               />
 
@@ -773,9 +866,10 @@ export default function VisualExecutionReplay({
 
               <MiniMap
                 nodeColor={(node) =>
-                  COLORS[node.data.status]
+                  COLORS[node.data.status] ||
+                  COLORS.pending
                 }
-                maskColor="rgba(0,0,0,0.5)"
+                maskColor="rgba(0, 0, 0, 0.5)"
                 pannable
                 zoomable
               />
@@ -784,7 +878,7 @@ export default function VisualExecutionReplay({
 
           </div>
 
-          {/* Graph legend */}
+          {/* GRAPH LEGEND */}
 
           <div className="replay-legend">
 
@@ -810,7 +904,7 @@ export default function VisualExecutionReplay({
 
         </section>
 
-        {/* Execution inspector */}
+        {/* EXECUTION INSPECTOR */}
 
         <aside className="replay-inspector">
 
@@ -935,7 +1029,7 @@ export default function VisualExecutionReplay({
 
           )}
 
-          {/* Selected symbol details */}
+          {/* SELECTED SYMBOL DETAILS */}
 
           {inspectedNode && (
 
@@ -1039,7 +1133,7 @@ export default function VisualExecutionReplay({
 
       </div>
 
-      {/* Playback controller */}
+      {/* EXECUTION TIMELINE */}
 
       <section className="replay-playback-panel">
 
@@ -1078,6 +1172,7 @@ export default function VisualExecutionReplay({
           max={Math.max(events.length - 1, 0)}
           value={Math.max(currentStep, 0)}
           disabled={!events.length}
+          aria-label="Execution timeline"
           onChange={(event) => {
 
             setIsPlaying(false);
@@ -1091,16 +1186,21 @@ export default function VisualExecutionReplay({
 
         <div className="replay-playback-controls">
 
+          {/* PREVIOUS EVENT */}
+
           <button
             className="replay-button"
             onClick={stepBackward}
             disabled={currentStep <= 0}
             title="Previous event"
+            aria-label="Previous event"
           >
 
             <SkipBack size={17} />
 
           </button>
+
+          {/* PLAY / PAUSE */}
 
           <button
             className="replay-play-button"
@@ -1110,6 +1210,7 @@ export default function VisualExecutionReplay({
               !events.length
             }
             title={isPlaying ? "Pause" : "Play"}
+            aria-label={isPlaying ? "Pause" : "Play"}
           >
 
             {isPlaying
@@ -1118,29 +1219,38 @@ export default function VisualExecutionReplay({
 
           </button>
 
+          {/* NEXT EVENT */}
+
           <button
             className="replay-button"
             onClick={stepForward}
             disabled={!events.length || finished}
             title="Next event"
+            aria-label="Next event"
           >
 
             <SkipForward size={17} />
 
           </button>
 
+          {/* RESET */}
+
           <button
             className="replay-button"
             onClick={resetExecution}
             title="Reset execution"
+            aria-label="Reset execution"
           >
 
             <RotateCcw size={17} />
 
           </button>
 
+          {/* PLAYBACK SPEED */}
+
           <select
             value={speed}
+            aria-label="Playback speed"
             onChange={(event) =>
               setSpeed(
                 Number(event.target.value)
@@ -1182,7 +1292,7 @@ export default function VisualExecutionReplay({
 
       </section>
 
-      {/* Execution event console */}
+      {/* EXECUTION EVENT CONSOLE */}
 
       <section className="replay-console">
 
@@ -1268,7 +1378,7 @@ export default function VisualExecutionReplay({
 
       </section>
 
-      {/* Final execution result */}
+      {/* FINAL EXECUTION RESULT */}
 
       {finished && (
 
@@ -1303,6 +1413,8 @@ export default function VisualExecutionReplay({
         </section>
 
       )}
+
+      {/* FOOTER */}
 
       <footer className="replay-footer">
 

@@ -25,7 +25,9 @@ import {
   Play,
   RotateCcw,
   Network,
-  Activity
+  Activity,
+  Maximize2,
+  Minimize2
 } from "lucide-react";
 
 import * as THREE from "three";
@@ -53,8 +55,8 @@ const COLORS = {
   direct: "#f97316",
   indirect: "#eab308",
   active: "#38bdf8",
-  pending: "#475569",
-  dependency: "#38bdf8",
+  pending: "#52525b",
+  dependency: "#c47b82",
   impact: "#ff3355",
   packet: "#fde047"
 };
@@ -358,7 +360,7 @@ function District({ district }) {
         />
 
         <meshStandardMaterial
-          color="#172334"
+          color="#252529"
           transparent
           opacity={0.8}
         />
@@ -436,26 +438,26 @@ function CityScene({
 
       <color
         attach="background"
-        args={["#080e18"]}
+        args={["#101012"]}
       />
 
       <fog
         attach="fog"
-        args={["#080e18", 65, 180]}
+        args={["#101012", 65, 180]}
       />
 
-      <ambientLight intensity={1.4} />
+      <ambientLight intensity={1.6} />
 
       <directionalLight
         position={[15, 25, 15]}
-        intensity={2.5}
+        intensity={2}
         castShadow
       />
 
       <pointLight
         position={[-15, 12, -10]}
-        color="#38bdf8"
-        intensity={40}
+        color="#c47b82"
+        intensity={15}
       />
 
       <Grid
@@ -463,10 +465,10 @@ function CityScene({
         args={[200, 200]}
         cellSize={1}
         cellThickness={0.5}
-        cellColor="#1e293b"
+        cellColor="#27272c"
         sectionSize={5}
         sectionThickness={1}
-        sectionColor="#334155"
+        sectionColor="#414148"
         fadeDistance={100}
         fadeStrength={1}
         infiniteGrid
@@ -668,6 +670,75 @@ function LegendItem({ color, label }) {
 // ======================================================
 
 export default function CodeCity() {
+
+  const cityRef = useRef(null);
+
+  const [isFullscreen, setIsFullscreen] =
+    useState(false);
+
+  const toggleFullscreen = useCallback(async () => {
+    const element = cityRef.current;
+
+    if (!element) return;
+
+    if (document.fullscreenElement === element) {
+      await document.exitFullscreen();
+      setIsFullscreen(false);
+      return;
+    }
+
+    if (isFullscreen) {
+      setIsFullscreen(false);
+      return;
+    }
+
+    try {
+      if (element.requestFullscreen) {
+        await element.requestFullscreen();
+      }
+    } catch {
+      // Use expanded window mode if fullscreen is unavailable.
+    }
+
+    setIsFullscreen(true);
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(
+        document.fullscreenElement === cityRef.current
+      );
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setIsFullscreen(false);
+      }
+    };
+
+    document.addEventListener(
+      "fullscreenchange",
+      handleFullscreenChange
+    );
+
+    document.addEventListener(
+      "keydown",
+      handleEscape
+    );
+
+    return () => {
+      document.removeEventListener(
+        "fullscreenchange",
+        handleFullscreenChange
+      );
+
+      document.removeEventListener(
+        "keydown",
+        handleEscape
+      );
+    };
+  }, []);
+
 
   const {
     graph,
@@ -1129,7 +1200,12 @@ export default function CodeCity() {
   // ====================================================
 
   return (
-    <div className="code-city">
+    <div
+      ref={cityRef}
+      className={
+        `code-city ${isFullscreen ? "city-fullscreen" : ""}`
+      }
+    >
 
       {/* HEADER */}
 
@@ -1276,6 +1352,24 @@ export default function CodeCity() {
               ? "Stop Data Flow"
               : "Animate Data Flow"}
 
+          </button>
+
+          <button
+            type="button"
+            className="city-fullscreen-button"
+            onClick={toggleFullscreen}
+            aria-pressed={isFullscreen}
+            title={isFullscreen ? "Exit full view" : "Full window view"}
+          >
+            {isFullscreen
+              ? <Minimize2 size={15} />
+              : <Maximize2 size={15} />
+            }
+
+            {isFullscreen
+              ? "Exit Full View"
+              : "Full Window"
+            }
           </button>
 
           <button onClick={resetCity}>
