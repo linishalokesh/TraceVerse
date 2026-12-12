@@ -9,7 +9,7 @@ export default function CodeDNA() {
       .filter((n) => !n.nodeType)
       .sort((a, b) => b.metrics.complexity - a.metrics.complexity);
   return (
-    <section className="studio-page">
+    <section className="studio-page dna-page">
       <header>
         <small>{g.project.name}</small>
         <h1>Code DNA</h1>
