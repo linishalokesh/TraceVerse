@@ -1,50 +1,150 @@
-// TraceVerse Execution Simulation Engine
+// TRACEVERSE - REPOSITORY EXECUTION SIMULATION ENGINE
+
+// Identify executable call relationships
+
+function isCallEdge(edge) {
+  const type =
+    edge.originalType ||
+    edge.type ||
+    edge.kind;
+
+  return (
+    !edge.uncertain &&
+    ["call", "calls"].includes(type)
+  );
+}
+
+// Identify authentication-related symbols
+
+function isAuthNode(node) {
+  const text = [
+    node.id,
+    node.label,
+    node.name,
+    node.qualname
+  ].filter(Boolean).join(" ").toLowerCase();
+
+  return /auth|login|credential|permission|verify_token/.test(text);
+}
+
+// Identify payment-related symbols
+
+function isPaymentNode(node) {
+  const text = [
+    node.id,
+    node.label,
+    node.name,
+    node.qualname
+  ].filter(Boolean).join(" ").toLowerCase();
+
+  return /payment|charge_card|pay_card|checkout|billing/.test(text);
+}
+
+// Generate simulated execution trace
 
 export function generateExecutionTrace(
   graph,
   startId,
   scenario = "success"
 ) {
+  if (!graph?.nodes || !graph?.edges) {
+    return [];
+  }
+
   const events = [];
   const visited = new Set();
   const active = new Set();
 
+  const nodeMap = new Map(
+    graph.nodes.map((node) => [node.id, node])
+  );
+
+  const adjacency = new Map();
+
   let sequence = 0;
 
-  function addEvent(type, nodeId, message, extra = {}) {
+  // Build executable call graph
+
+  graph.edges
+    .filter(isCallEdge)
+    .forEach((edge) => {
+      if (!adjacency.has(edge.source)) {
+        adjacency.set(edge.source, []);
+      }
+
+      adjacency.get(edge.source).push(edge);
+    });
+
+  // Arrange calls in source-code order
+
+  adjacency.forEach((edges) => {
+    edges.sort(
+      (a, b) =>
+        (a.line ?? Infinity) -
+        (b.line ?? Infinity)
+    );
+  });
+
+  function addEvent(
+    type,
+    nodeId,
+    message,
+    extra = {}
+  ) {
+    const node = nodeMap.get(nodeId);
+
     events.push({
       id: `event-${sequence}`,
       sequence: sequence++,
+
       type,
       nodeId,
+
+      nodeLabel:
+        node?.label ||
+        node?.name ||
+        nodeId,
+
+      file: node?.file || null,
+
+      line: node?.start_line ?? null,
+
       message,
+
       ...extra
     });
   }
 
   function execute(nodeId, depth = 0) {
-    const node = graph.nodes.find(
-      (item) => item.id === nodeId
-    );
+    const node = nodeMap.get(nodeId);
 
     if (!node) return true;
+
+    const label =
+      node.label ||
+      node.name ||
+      node.id;
+
+    // Prevent infinite recursion
 
     if (active.has(nodeId)) {
       addEvent(
         "cycle",
         nodeId,
-        `Circular dependency detected: ${node.label}`,
+        `Recursive call detected: ${label}`,
         { depth }
       );
 
       return true;
     }
 
+    // Prevent excessive repeated traversal
+
     if (visited.has(nodeId)) {
       addEvent(
         "reuse",
         nodeId,
-        `Reusing previously visited module: ${node.label}`,
+        `Previously explored symbol: ${label}`,
         { depth }
       );
 
@@ -57,81 +157,171 @@ export function generateExecutionTrace(
     addEvent(
       "enter",
       nodeId,
-      `Entering ${node.label}`,
+      `Entering ${label}`,
       { depth }
     );
 
     addEvent(
       "execute",
       nodeId,
-      `Executing ${node.file}`,
+      `Exploring ${label} in ${node.file || "repository"}`,
       { depth }
     );
 
-    // Simulated authentication condition
-    if (nodeId === "auth") {
-      const authorized =
-        scenario !== "auth-failure";
+    // Simulated authentication failure
 
+    if (
+      scenario === "auth-failure" &&
+      isAuthNode(node)
+    ) {
       addEvent(
         "condition",
         nodeId,
-        authorized
-          ? "Authentication successful"
-          : "Authentication rejected",
+        "Simulated authentication rejection",
         {
           depth,
-          condition: authorized
+          condition: false,
+          simulated: true
         }
       );
 
-      if (!authorized) {
-        addEvent(
-          "error",
-          nodeId,
-          "Unauthorized access — execution stopped",
-          { depth }
-        );
-
-        active.delete(nodeId);
-        return false;
-      }
-    }
-
-    // Simulated payment failure
-    if (
-      nodeId === "payment" &&
-      scenario === "payment-failure"
-    ) {
       addEvent(
         "error",
         nodeId,
-        "Payment processing failed",
+        "Simulated unauthorized access",
         { depth }
       );
 
       active.delete(nodeId);
+
       return false;
     }
 
-    const dependencies = graph.edges.filter(
-      (edge) => edge.source === nodeId
-    );
+    // Simulated payment failure
 
-    for (const edge of dependencies) {
-      const target = graph.nodes.find(
-        (item) => item.id === edge.target
+    if (
+      scenario === "payment-failure" &&
+      isPaymentNode(node)
+    ) {
+      addEvent(
+        "error",
+        nodeId,
+        "Simulated payment processing failure",
+        { depth }
       );
 
+      active.delete(nodeId);
+
+      return false;
+    }
+
+    // Generic simulated failure at entry point
+
+    if (
+      scenario === "failure" &&
+      nodeId === startId
+    ) {
+      addEvent(
+        "error",
+        nodeId,
+        `Simulated failure in ${label}`,
+        { depth }
+      );
+
+      active.delete(nodeId);
+
+      return false;
+    }
+
+    // Read actual AST control-flow information
+
+    const branches = Array.isArray(node.branches)
+      ? node.branches
+      : [];
+
+    const dependencies =
+      adjacency.get(nodeId) || [];
+
+    // Combine branches and calls in source order
+
+    const operations = [
+      ...branches.map((branch) => ({
+        operation: "branch",
+        line: branch.line,
+        data: branch
+      })),
+
+      ...dependencies.map((edge) => ({
+        operation: "call",
+        line: edge.line,
+        data: edge
+      }))
+    ].sort(
+      (a, b) =>
+        (a.line ?? Infinity) -
+        (b.line ?? Infinity)
+    );
+
+    for (const operation of operations) {
+
+      // Display real control-flow points
+
+      if (operation.operation === "branch") {
+        const branch = operation.data;
+
+        const conditionText =
+          branch.condition ||
+          branch.type;
+
+        addEvent(
+          "condition",
+          nodeId,
+          `Control flow: ${branch.type} — ${conditionText}`,
+          {
+            depth,
+            line: branch.line,
+            endLine: branch.end_line,
+
+            branchType: branch.type,
+
+            conditionText,
+
+            condition: null,
+
+            simulated: true
+          }
+        );
+
+        continue;
+      }
+
+      // Follow verified function calls
+
+      const edge = operation.data;
+
+      const target = nodeMap.get(edge.target);
+
       if (!target) continue;
+
+      const targetLabel =
+        target.label ||
+        target.name ||
+        target.id;
 
       addEvent(
         "call",
         nodeId,
-        `${node.label} → ${target.label}`,
+        `${label} → ${targetLabel}`,
         {
           depth,
+
+          line:
+            edge.line ??
+            node.start_line ??
+            null,
+
           targetId: target.id,
+
           edgeId: edge.id
         }
       );
@@ -145,20 +335,27 @@ export function generateExecutionTrace(
         addEvent(
           "error",
           nodeId,
-          `Failure propagated to ${node.label}`,
-          { depth }
+          `Simulated failure propagated to ${label}`,
+          {
+            depth,
+            line: edge.line ?? null
+          }
         );
 
         active.delete(nodeId);
+
         return false;
       }
 
       addEvent(
         "return",
         nodeId,
-        `Returned from ${target.label}`,
+        `Returned from ${targetLabel}`,
         {
           depth,
+
+          line: edge.line ?? null,
+
           targetId: target.id
         }
       );
@@ -167,8 +364,15 @@ export function generateExecutionTrace(
     addEvent(
       "complete",
       nodeId,
-      `${node.label} completed successfully`,
-      { depth }
+      `${label} exploration completed`,
+      {
+        depth,
+
+        line:
+          node.end_line ??
+          node.start_line ??
+          null
+      }
     );
 
     active.delete(nodeId);
@@ -176,16 +380,16 @@ export function generateExecutionTrace(
     return true;
   }
 
-  const startNode = graph.nodes.find(
-    (node) => node.id === startId
-  );
+  // Validate entry point
+
+  const startNode = nodeMap.get(startId);
 
   if (!startNode) return [];
 
   addEvent(
     "start",
     startId,
-    "Execution simulation started"
+    "Static execution simulation started"
   );
 
   const success = execute(startId);
@@ -193,11 +397,14 @@ export function generateExecutionTrace(
   addEvent(
     "finish",
     startId,
+
     success
-      ? "Execution completed successfully"
-      : "Execution terminated with errors",
+      ? "Simulation completed successfully"
+      : "Simulation terminated with errors",
+
     {
-      success
+      success,
+      simulated: true
     }
   );
 
@@ -205,7 +412,8 @@ export function generateExecutionTrace(
 }
 
 
-// Calculate the current execution state
+// Calculate current execution state
+
 export function getExecutionState(
   events,
   currentStep
@@ -236,7 +444,10 @@ export function getExecutionState(
       failedNodes.add(event.nodeId);
     }
 
-    if (event.type === "call") {
+    if (
+      event.type === "call" &&
+      event.edgeId
+    ) {
       traversedEdges.add(event.edgeId);
     }
   });
@@ -258,10 +469,12 @@ export function getExecutionState(
   return {
     activeNode,
     activeEdge,
+
     completedNodes,
     failedNodes,
     visitedNodes,
     traversedEdges,
+
     currentEvent,
     visibleEvents
   };
@@ -269,7 +482,12 @@ export function getExecutionState(
 
 
 // Calculate execution statistics
+
 export function getExecutionMetrics(events) {
+  const finishEvent = events.find(
+    (event) => event.type === "finish"
+  );
+
   return {
     totalEvents: events.length,
 
@@ -291,9 +509,12 @@ export function getExecutionMetrics(events) {
       (event) => event.type === "error"
     ).length,
 
-    maxDepth: Math.max(
-      0,
-      ...events.map((event) => event.depth || 0)
-    )
+    maxDepth: events.reduce(
+      (maximum, event) =>
+        Math.max(maximum, event.depth || 0),
+      0
+    ),
+
+    success: finishEvent?.success ?? null
   };
 }

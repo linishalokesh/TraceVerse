@@ -45,6 +45,46 @@ const COLORS = {
   visited: "#a78bfa"
 };
 
+// Identify resolved call relationships
+
+function isCallEdge(edge) {
+  const type =
+    edge.originalType ||
+    edge.type ||
+    edge.kind;
+
+  return (
+    !edge.uncertain &&
+    ["call", "calls"].includes(type)
+  );
+}
+
+// Identify authentication-related symbols
+
+function isAuthNode(node) {
+  return /auth|login|credential|permission|verify_token/i.test(
+    [
+      node.id,
+      node.label,
+      node.name,
+      node.qualname
+    ].filter(Boolean).join(" ")
+  );
+}
+
+// Identify payment-related symbols
+
+function isPaymentNode(node) {
+  return /payment|charge_card|pay_card|checkout|billing/i.test(
+    [
+      node.id,
+      node.label,
+      node.name,
+      node.qualname
+    ].filter(Boolean).join(" ")
+  );
+}
+
 // Custom execution graph node
 
 function ExecutionNode({ data }) {
@@ -95,24 +135,33 @@ function createNodes(graph, executionState) {
   return graph.nodes.map((node, index) => {
     let status = "pending";
 
-    if (executionState.visitedNodes.has(node.id)) {
+    if (
+      executionState.visitedNodes.has(node.id)
+    ) {
       status = "visited";
     }
 
-    if (executionState.completedNodes.has(node.id)) {
+    if (
+      executionState.completedNodes.has(node.id)
+    ) {
       status = "completed";
     }
 
-    if (executionState.activeNode === node.id) {
+    if (
+      executionState.activeNode === node.id
+    ) {
       status = "active";
     }
 
-    if (executionState.failedNodes.has(node.id)) {
+    if (
+      executionState.failedNodes.has(node.id)
+    ) {
       status = "failed";
     }
 
     return {
       id: node.id,
+
       type: "executionNode",
 
       position: {
@@ -148,15 +197,23 @@ function createEdges(graph, executionState) {
 
     return {
       id: edge.id,
+
       source: edge.source,
+
       target: edge.target,
+
       type: "smoothstep",
+
       animated: active,
 
       style: {
         stroke: color,
+
         strokeWidth: active ? 3 : 1.5,
-        opacity: traversed || active ? 1 : 0.45
+
+        opacity: traversed || active
+          ? 1
+          : 0.45
       },
 
       markerEnd: {
@@ -167,6 +224,51 @@ function createEdges(graph, executionState) {
   });
 }
 
+// Find symbols reachable from selected entry point
+
+function getReachableNodes(graph, startId) {
+  const visited = new Set();
+
+  const adjacency = new Map();
+
+  graph.edges.forEach((edge) => {
+    if (!adjacency.has(edge.source)) {
+      adjacency.set(edge.source, []);
+    }
+
+    adjacency.get(edge.source).push(
+      edge.target
+    );
+  });
+
+  const queue = startId ? [startId] : [];
+
+  let index = 0;
+
+  while (index < queue.length) {
+    const current = queue[index++];
+
+    if (visited.has(current)) {
+      continue;
+    }
+
+    visited.add(current);
+
+    const neighbours =
+      adjacency.get(current) || [];
+
+    neighbours.forEach((target) => {
+      if (!visited.has(target)) {
+        queue.push(target);
+      }
+    });
+  }
+
+  return graph.nodes.filter(
+    (node) => visited.has(node.id)
+  );
+}
+
 // Main component
 
 export default function VisualExecutionReplay({
@@ -174,31 +276,38 @@ export default function VisualExecutionReplay({
 }) {
   const { navigateToLocation } = useGraph();
 
-  // Use resolved static dependencies only
+  // Use resolved call dependencies only
 
   const executionGraph = useMemo(
     () => ({
       ...graph,
 
-      edges: graph.edges.filter(
-        (edge) => !edge.uncertain
-      )
+      edges: graph.edges.filter(isCallEdge)
     }),
     [graph]
   );
 
-  // Available entry points
+  // Available repository entry points
 
-  const entryNodes = useMemo(
-    () =>
-      graph.nodes.filter(
-        (node) =>
-          !node.nodeType &&
-          node.kind !== "system" &&
-          node.type !== "system"
-      ),
-    [graph]
-  );
+  const entryNodes = useMemo(() => {
+    return graph.nodes
+      .filter((node) =>
+        !node.nodeType &&
+        node.file &&
+        ["function", "method", "module"].includes(
+          node.type || node.kind
+        )
+      )
+      .sort((a, b) => {
+        const aEntry =
+          a.tags?.includes("entrypoint") ? 1 : 0;
+
+        const bEntry =
+          b.tags?.includes("entrypoint") ? 1 : 0;
+
+        return bEntry - aEntry;
+      });
+  }, [graph]);
 
   const [startId, setStartId] = useState(
     entryNodes[0]?.id || ""
@@ -225,20 +334,62 @@ export default function VisualExecutionReplay({
   const [graphVersion, setGraphVersion] =
     useState(0);
 
+  // Find reachable symbols for failure scenarios
+
+  const reachableNodes = useMemo(
+    () =>
+      getReachableNodes(
+        executionGraph,
+        startId
+      ),
+    [executionGraph, startId]
+  );
+
+  const hasAuth = reachableNodes.some(
+    isAuthNode
+  );
+
+  const hasPayment = reachableNodes.some(
+    isPaymentNode
+  );
+
+  const validScenario =
+    scenario === "success" ||
+    scenario === "failure" ||
+    (scenario === "auth-failure" && hasAuth) ||
+    (scenario === "payment-failure" && hasPayment);
+
   // Reset when repository changes
 
   useEffect(() => {
     setStartId(entryNodes[0]?.id || "");
+
     setScenario("success");
+
     setEvents([]);
+
     setCurrentStep(-1);
+
     setIsPlaying(false);
+
     setInspectedId(null);
 
     setGraphVersion(
       (version) => version + 1
     );
   }, [graph, entryNodes]);
+
+  // Reset unavailable failure scenarios
+
+  useEffect(() => {
+    if (!validScenario) {
+      setScenario("success");
+      setEvents([]);
+      setCurrentStep(-1);
+      setIsPlaying(false);
+      setInspectedId(null);
+    }
+  }, [validScenario]);
 
   // Calculate current execution state
 
@@ -307,7 +458,9 @@ export default function VisualExecutionReplay({
   // Automatic execution playback
 
   useEffect(() => {
-    if (!isPlaying || !events.length) return;
+    if (!isPlaying || !events.length) {
+      return;
+    }
 
     if (currentStep >= events.length - 1) {
       setIsPlaying(false);
@@ -315,7 +468,9 @@ export default function VisualExecutionReplay({
     }
 
     const timer = setTimeout(() => {
-      setCurrentStep((step) => step + 1);
+      setCurrentStep(
+        (step) => step + 1
+      );
     }, 650 / speed);
 
     return () => clearTimeout(timer);
@@ -330,7 +485,9 @@ export default function VisualExecutionReplay({
   // Start execution simulation
 
   function startExecution() {
-    if (!validEntry) return;
+    if (!validEntry || !validScenario) {
+      return;
+    }
 
     const trace = generateExecutionTrace(
       executionGraph,
@@ -374,8 +531,11 @@ export default function VisualExecutionReplay({
 
   function resetExecution() {
     setIsPlaying(false);
+
     setEvents([]);
+
     setCurrentStep(-1);
+
     setInspectedId(null);
   }
 
@@ -406,14 +566,21 @@ export default function VisualExecutionReplay({
     );
   }
 
-  // Navigate to source code
+  // Navigate to actual source code line
 
   function openSource(node) {
     if (!node?.file) return;
 
+    const line =
+      currentEvent?.nodeId === node.id
+        ? currentEvent.line ||
+          node.start_line ||
+          1
+        : node.start_line || 1;
+
     navigateToLocation(
       node.file,
-      node.start_line || 1,
+      line,
       node.id
     );
   }
@@ -473,7 +640,7 @@ export default function VisualExecutionReplay({
 
           <FileCode size={20} />
 
-          <span>SYMBOLS EXECUTED</span>
+          <span>SYMBOLS EXPLORED</span>
 
           <strong>
             {metrics.modulesExecuted}
@@ -523,8 +690,10 @@ export default function VisualExecutionReplay({
 
           <select
             value={startId}
+            disabled={!entryNodes.length}
             onChange={(event) => {
               setStartId(event.target.value);
+              setScenario("success");
               resetExecution();
             }}
           >
@@ -543,6 +712,10 @@ export default function VisualExecutionReplay({
               >
 
                 {node.label} — {node.file}
+
+                {node.tags?.includes("entrypoint")
+                  ? " (Entry point)"
+                  : ""}
 
               </option>
 
@@ -568,24 +741,20 @@ export default function VisualExecutionReplay({
               Successful execution
             </option>
 
+            <option value="failure">
+              Simulated entry-point failure
+            </option>
+
             <option
               value="auth-failure"
-              disabled={
-                !graph.nodes.some(
-                  (node) => node.id === "auth"
-                )
-              }
+              disabled={!hasAuth}
             >
               Authentication failure
             </option>
 
             <option
               value="payment-failure"
-              disabled={
-                !graph.nodes.some(
-                  (node) => node.id === "payment"
-                )
-              }
+              disabled={!hasPayment}
             >
               Payment failure
             </option>
@@ -597,7 +766,10 @@ export default function VisualExecutionReplay({
         <button
           className="replay-primary-button"
           onClick={startExecution}
-          disabled={!validEntry}
+          disabled={
+            !validEntry ||
+            !validScenario
+          }
         >
 
           <Zap size={17} />
@@ -769,10 +941,20 @@ export default function VisualExecutionReplay({
 
               <div className="replay-detail">
 
-                <span>Conditions evaluated</span>
+                <span>Control-flow events</span>
 
                 <strong>
                   {metrics.conditions}
+                </strong>
+
+              </div>
+
+              <div className="replay-detail">
+
+                <span>Source line</span>
+
+                <strong>
+                  {currentEvent.line || "—"}
                 </strong>
 
               </div>
@@ -781,17 +963,29 @@ export default function VisualExecutionReplay({
 
                 <div
                   className={`replay-condition ${
-                    currentEvent.condition
+                    currentEvent.condition === true
                       ? "condition-true"
-                      : "condition-false"
+                      : currentEvent.condition === false
+                        ? "condition-false"
+                        : ""
                   }`}
                 >
 
                   CONDITION:{" "}
 
-                  {currentEvent.condition
+                  {currentEvent.condition === true
                     ? "TRUE"
-                    : "FALSE"}
+                    : currentEvent.condition === false
+                      ? "FALSE"
+                      : "NOT EVALUATED"}
+
+                  {currentEvent.conditionText && (
+
+                    <p>
+                      {currentEvent.conditionText}
+                    </p>
+
+                  )}
 
                 </div>
 
@@ -831,12 +1025,24 @@ export default function VisualExecutionReplay({
               </h3>
 
               <code>
-                {inspectedNode.file}
+                {inspectedNode.file ||
+                  "External symbol"}
               </code>
 
               <p>
                 {inspectedNode.description}
               </p>
+
+              <div className="replay-detail">
+
+                <span>Symbol type</span>
+
+                <strong>
+                  {inspectedNode.type ||
+                    inspectedNode.kind}
+                </strong>
+
+              </div>
 
               <div className="replay-detail">
 
@@ -885,6 +1091,7 @@ export default function VisualExecutionReplay({
 
               <button
                 className="replay-button"
+                disabled={!inspectedNode.file}
                 onClick={() =>
                   openSource(inspectedNode)
                 }
@@ -973,7 +1180,10 @@ export default function VisualExecutionReplay({
           <button
             className="replay-play-button"
             onClick={togglePlayback}
-            disabled={!validEntry && !events.length}
+            disabled={
+              (!validEntry || !validScenario) &&
+              !events.length
+            }
             title={isPlaying ? "Pause" : "Play"}
           >
 
@@ -1118,6 +1328,10 @@ export default function VisualExecutionReplay({
 
                   {event.message}
 
+                  {event.line
+                    ? ` [Line ${event.line}]`
+                    : ""}
+
                 </span>
 
               </div>
@@ -1150,8 +1364,8 @@ export default function VisualExecutionReplay({
             <h3>
 
               {currentEvent?.success
-                ? "Execution Completed Successfully"
-                : "Execution Terminated"}
+                ? "Simulation Completed Successfully"
+                : "Simulated Execution Terminated"}
 
             </h3>
 

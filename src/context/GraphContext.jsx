@@ -21,7 +21,9 @@ import {
 } from "../utils/codeParser";
 
 import {
-  fetchRepositoryGraph
+  fetchRepositoryGraph,
+  loadGitRepository,
+  loadZipRepository
 } from "../services/graphService.js";
 
 import {
@@ -31,98 +33,74 @@ import {
 
 const GraphContext = createContext(null);
 
-// Convert frontend/backend graph into visualization format
+// Prepare graph for existing frontend components
+
+function prepareGraph(rawGraph, isMock = false) {
+  const normalized = normalizeGraph({
+    ...rawGraph,
+
+    repository: {
+      ...(rawGraph.project || {}),
+      ...(rawGraph.repository || {}),
+      isMock
+    }
+  });
+
+  return {
+    ...normalized,
+
+    files: normalized.sourceFiles,
+
+    // Preserve unresolved local-parser edges
+
+    edges: (rawGraph.edges || []).map((edge) => {
+      const originalType =
+        edge.originalType ||
+        edge.type ||
+        edge.kind ||
+        "dependency";
+
+      const types = {
+        calls: "call",
+        imports: "import",
+        inherits: "inheritance"
+      };
+
+      const type = types[originalType] || originalType;
+
+      return {
+        ...edge,
+        originalType,
+        type,
+        kind: type
+      };
+    })
+  };
+}
+
+// Convert graph into visualization format
 
 function adaptGraph(rawGraph, isMock = false) {
   return normalizeGraph({
     ...rawGraph,
 
     repository: {
-      ...(rawGraph.project || {}),
       ...(rawGraph.repository || {}),
       isMock
-    },
-
-    sourceFiles: {
-      ...(rawGraph.files || {}),
-      ...(rawGraph.sourceFiles || {})
-    },
-
-    nodes: (rawGraph.nodes || []).map((node) => ({
-      ...node,
-
-      type: node.type || node.kind || "module",
-
-      loc: node.loc ?? node.metrics?.loc ?? 0,
-
-      complexity:
-        node.complexity ??
-        node.metrics?.complexity ??
-        0,
-
-      sourceCode:
-        node.sourceCode ??
-        node.code ??
-        null
-    })),
-
-    edges: (rawGraph.edges || [])
-      .filter((edge) => edge.source != null && edge.target != null)
-      .map((edge) => ({
-        ...edge,
-        type: edge.type || edge.kind || "dependency"
-      }))
+    }
   });
 }
 
-// Preserve frontend-compatible fields for incoming graphs
+// Check whether backend produced Python symbols
 
-function prepareGraph(rawGraph, isMock = false) {
-  return {
-    ...rawGraph,
-
-    project: rawGraph.project || {
-      name: rawGraph.repository?.name || "Repository",
-      language: rawGraph.repository?.language || "Unknown"
-    },
-
-    repository: {
-      ...(rawGraph.project || {}),
-      ...(rawGraph.repository || {}),
-      isMock
-    },
-
-    files: {
-      ...(rawGraph.sourceFiles || {}),
-      ...(rawGraph.files || {})
-    },
-
-    nodes: (rawGraph.nodes || []).map((node) => ({
-      ...node,
-
-      kind: node.kind || node.type || "module",
-
-      metrics: {
-        ...node.metrics,
-
-        loc: node.metrics?.loc ?? node.loc ?? 0,
-
-        complexity:
-          node.metrics?.complexity ??
-          node.complexity ??
-          0
-      }
-    })),
-
-    edges: (rawGraph.edges || []).map((edge) => ({
-      ...edge,
-      kind: edge.kind || edge.type || "dependency"
-    })),
-
-    districts: rawGraph.districts || [],
-    workflows: rawGraph.workflows || [],
-    warnings: rawGraph.warnings || []
-  };
+function hasPythonGraph(graph) {
+  return graph.nodes.some(
+    (node) =>
+      node.language?.toLowerCase() === "python" &&
+      ["module", "class", "function", "method"].includes(
+        node.type
+      )
+  );
 }
 
 export function GraphProvider({ children, onNavigate }) {
@@ -141,7 +119,7 @@ export function GraphProvider({ children, onNavigate }) {
 
   const revision = useRef(0);
 
-  // Shared visualization graph derived from graphData
+  // Shared visualization graph
 
   const graph = useMemo(
     () =>
@@ -152,7 +130,7 @@ export function GraphProvider({ children, onNavigate }) {
     [graphData]
   );
 
-  // Extract repository source code
+  // Repository source code
 
   const sourceFiles = useMemo(
     () => extractSourceFiles(graph),
@@ -166,29 +144,34 @@ export function GraphProvider({ children, onNavigate }) {
 
     totalEdges: graph.edges.length,
 
-    totalLOC: graph.nodes.reduce(
-      (total, node) => total + node.loc,
-      0
-    ),
+    totalLOC:
+      graph.stats?.total_loc ??
+      Object.values(sourceFiles).reduce(
+        (total, source) =>
+          total + source.split(/\r?\n/).length,
+        0
+      ),
 
     highComplexity: graph.nodes.filter(
       (node) => node.complexity > 10
     ).length,
 
     totalFolders: new Set(
-      graph.nodes.map((node) => node.folder)
+      graph.nodes
+        .filter((node) => node.file)
+        .map((node) => node.folder)
     ).size
 
-  }), [graph]);
+  }), [graph, sourceFiles]);
 
-  // Common ingestion workflow
+  // Common repository ingestion workflow
 
   const ingest = useCallback(async (loader) => {
     const request = ++revision.current;
 
     setLoading(true);
     setError(null);
-    setParseStatus("Analyzing…");
+    setParseStatus("Analyzing...");
 
     try {
       const result = await loader((status) => {
@@ -214,11 +197,14 @@ export function GraphProvider({ children, onNavigate }) {
         activeLine: 1
       });
 
+      const engine = prepared.repo_id
+        ? "Python backend"
+        : "Local parser";
+
       setParseStatus(
         prepared.warnings?.length
-          ? "Parsed with warnings: " +
-            prepared.warnings.join("; ")
-          : "Parsed"
+          ? `${engine}: Parsed with ${prepared.warnings.length} warning(s)`
+          : `${engine}: Parsed successfully`
       );
 
       return true;
@@ -238,18 +224,56 @@ export function GraphProvider({ children, onNavigate }) {
     }
   }, []);
 
-  // File, folder and ZIP upload
+  // File, folder and ZIP ingestion
 
   const ingestFile = useCallback(
-    (file) =>
-      ingest((progress) =>
-        mergeBackendOrLocalGraph(
-          file,
-          import.meta.env.VITE_API_URL ||
-            import.meta.env.VITE_API_BASE_URL,
+    (input) =>
+      ingest(async (progress) => {
+
+        // Identify a single uploaded file
+
+        const file =
+          input instanceof File
+            ? input
+            : input?.length === 1
+              ? input[0]
+              : null;
+
+        // Use FastAPI for ZIP repositories
+
+        if (
+          file &&
+          file.name.toLowerCase().endsWith(".zip")
+        ) {
+          try {
+            const result = await loadZipRepository(
+              file,
+              progress
+            );
+
+            if (hasPythonGraph(result)) {
+              return result;
+            }
+
+            progress(
+              "No Python symbols found. Using local parser..."
+            );
+
+          } catch (err) {
+            progress(
+              `Backend unavailable or rejected upload: ${err.message}. Using local parser...`
+            );
+          }
+        }
+
+        // Preserve local file/folder and multi-language parsing
+
+        return mergeBackendOrLocalGraph(
+          input,
+          undefined,
           progress
-        )
-      ),
+        );
+      }),
     [ingest]
   );
 
@@ -257,18 +281,40 @@ export function GraphProvider({ children, onNavigate }) {
 
   const ingestGitHubRepo = useCallback(
     (url) =>
-      ingest((progress) =>
-        fetchRepo(
+      ingest(async (progress) => {
+
+        try {
+          const result = await loadGitRepository(
+            url,
+            progress
+          );
+
+          if (hasPythonGraph(result)) {
+            return result;
+          }
+
+          progress(
+            "No Python symbols found. Using local parser..."
+          );
+
+        } catch (err) {
+          progress(
+            `Backend request failed: ${err.message}. Using local parser...`
+          );
+        }
+
+        // Preserve Linisha's GitHub ingestion
+
+        return fetchRepo(
           url,
-          import.meta.env.VITE_API_URL ||
-            import.meta.env.VITE_API_BASE_URL,
+          undefined,
           progress
-        )
-      ),
+        );
+      }),
     [ingest]
   );
 
-  // Load sample project
+  // Load existing sample projects
 
   const loadSampleProject = useCallback((id) => {
     if (!sampleProjects[id]) {
@@ -356,7 +402,7 @@ export function GraphProvider({ children, onNavigate }) {
     (activeFile, activeLine, selectedNodeId) => {
       setLocation({
         activeFile,
-        activeLine,
+        activeLine: activeLine || 1,
         selectedNodeId
       });
 
@@ -365,7 +411,10 @@ export function GraphProvider({ children, onNavigate }) {
     [onNavigate]
   );
 
+  // Shared application context
+
   const value = {
+
     // Linisha's frontend interface
 
     graphData,
@@ -390,6 +439,16 @@ export function GraphProvider({ children, onNavigate }) {
     error,
 
     isMock: graph.repository?.isMock === true,
+
+    // Backend repository information
+
+    repoId: graph.repo_id,
+
+    analysisEngine: graph.repository?.isMock
+      ? "sample"
+      : graph.repo_id
+        ? "backend"
+        : "local",
 
     loadRepository,
     updateGraph,

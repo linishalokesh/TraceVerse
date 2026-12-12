@@ -42,7 +42,6 @@ import { useGraph } from "../../context/GraphContext.jsx";
 
 import "./CodeCity.css";
 
-
 // ======================================================
 // COLORS
 // ======================================================
@@ -60,6 +59,32 @@ const COLORS = {
   packet: "#fde047"
 };
 
+// ======================================================
+// GRAPH HELPERS
+// ======================================================
+
+function isCallEdge(edge) {
+  const type =
+    edge.originalType ||
+    edge.type ||
+    edge.kind;
+
+  return (
+    !edge.uncertain &&
+    ["call", "calls"].includes(type)
+  );
+}
+
+function isVisibleSymbol(node) {
+  const type = node.type || node.kind;
+
+  return (
+    Boolean(node.file) &&
+    !node.nodeType &&
+    ["module", "function", "method", "class"]
+      .includes(type)
+  );
+}
 
 // ======================================================
 // CITY LAYOUT
@@ -84,13 +109,24 @@ function generateLayout(nodes) {
   const maxColumns = Math.max(
     1,
     ...Array.from(folders.values()).map(
-      (items) => Math.ceil(Math.sqrt(items.length))
+      (items) =>
+        Math.ceil(Math.sqrt(items.length))
     )
   );
 
   const spacing = Math.max(
     14,
     maxColumns * 3.5 + 6
+  );
+
+  const districtColumns = Math.max(
+    1,
+    Math.ceil(Math.sqrt(folders.size))
+  );
+
+  const districtRows = Math.max(
+    1,
+    Math.ceil(folders.size / districtColumns)
   );
 
   Array.from(folders.entries()).forEach(
@@ -105,11 +141,16 @@ function generateLayout(nodes) {
       );
 
       const districtX =
-        (districtIndex % 2) * spacing - spacing / 2;
+        (districtIndex % districtColumns) *
+          spacing -
+        ((districtColumns - 1) * spacing) / 2;
 
       const districtZ =
-        Math.floor(districtIndex / 2) * spacing -
-        spacing / 2;
+        Math.floor(
+          districtIndex / districtColumns
+        ) *
+          spacing -
+        ((districtRows - 1) * spacing) / 2;
 
       items.forEach((node, index) => {
         const x =
@@ -127,16 +168,31 @@ function generateLayout(nodes) {
 
       districts.push({
         name: folder,
-        position: [districtX, -0.08, districtZ],
-        width: Math.max(7, columns * 3.5 + 2),
-        depth: Math.max(7, rows * 3.5 + 2)
+
+        position: [
+          districtX,
+          -0.08,
+          districtZ
+        ],
+
+        width: Math.max(
+          7,
+          columns * 3.5 + 2
+        ),
+
+        depth: Math.max(
+          7,
+          rows * 3.5 + 2
+        )
       });
     }
   );
 
-  return { positions, districts };
+  return {
+    positions,
+    districts
+  };
 }
-
 
 // ======================================================
 // EXECUTION STATUS
@@ -176,13 +232,13 @@ function getStatusColor(status) {
   }
 }
 
-
 // ======================================================
 // ANIMATED DATA PACKET
 // ======================================================
 
 function DataPacket({ start, end }) {
   const packetRef = useRef();
+
   const progress = useRef(0);
 
   const startVector = useMemo(
@@ -209,18 +265,24 @@ function DataPacket({ start, end }) {
   });
 
   return (
-    <mesh ref={packetRef} position={start}>
-      <sphereGeometry args={[0.15, 16, 16]} />
+    <mesh
+      ref={packetRef}
+      position={start}
+    >
+
+      <sphereGeometry
+        args={[0.15, 16, 16]}
+      />
 
       <meshStandardMaterial
         color={COLORS.packet}
         emissive={COLORS.packet}
         emissiveIntensity={2}
       />
+
     </mesh>
   );
 }
-
 
 // ======================================================
 // DEPENDENCY ROAD
@@ -255,6 +317,7 @@ function DependencyRoad({
 
   return (
     <group>
+
       <Line
         points={[startPoint, endPoint]}
         color={color}
@@ -264,15 +327,17 @@ function DependencyRoad({
       />
 
       {replay && (
+
         <DataPacket
           start={startPoint}
           end={endPoint}
         />
+
       )}
+
     </group>
   );
 }
-
 
 // ======================================================
 // DISTRICT PLATFORM
@@ -283,6 +348,7 @@ function District({ district }) {
     <group position={district.position}>
 
       <mesh receiveShadow>
+
         <boxGeometry
           args={[
             district.width,
@@ -296,6 +362,7 @@ function District({ district }) {
           transparent
           opacity={0.8}
         />
+
       </mesh>
 
       <Html
@@ -307,15 +374,18 @@ function District({ district }) {
         center
         distanceFactor={15}
       >
+
         <div className="city-district-label">
+
           {district.name.toUpperCase()}
+
         </div>
+
       </Html>
 
     </group>
   );
 }
-
 
 // ======================================================
 // THREE.JS CITY SCENE
@@ -331,8 +401,10 @@ function CityScene({
   showConnections,
   focusId,
   focusKey,
-  executionFrame
+  executionFrame,
+  analysis
 }) {
+
   const { positions, districts } = useMemo(
     () => generateLayout(graph.nodes),
     [graph.nodes]
@@ -347,8 +419,36 @@ function CityScene({
     ...impacted
   ]);
 
+  // Highlight only actual BFS propagation paths
+
+  const impactEdges = useMemo(() => {
+    const pairs = new Set();
+
+    if (!analysis) return pairs;
+
+    analysis.upstream.forEach((item) => {
+      const path = item.path || [];
+
+      for (
+        let index = 1;
+        index < path.length;
+        index++
+      ) {
+        pairs.add(
+          JSON.stringify([
+            path[index],
+            path[index - 1]
+          ])
+        );
+      }
+    });
+
+    return pairs;
+  }, [analysis]);
+
   return (
     <>
+
       <color
         attach="background"
         args={["#080e18"]}
@@ -388,19 +488,32 @@ function CityScene({
       />
 
       {districts.map((district) => (
+
         <District
           key={district.name}
           district={district}
         />
+
       ))}
+
+      {/* Resolved call dependency roads */}
 
       {showConnections &&
         graph.edges.map((edge) => {
 
           const active = executionFrame
             ? executionFrame.activeEdgeId === edge.id
-            : relatedNodes.has(edge.source) &&
-              relatedNodes.has(edge.target);
+            : analysis
+              ? impactEdges.has(
+                  JSON.stringify([
+                    edge.source,
+                    edge.target
+                  ])
+                ) &&
+                relatedNodes.has(edge.source) &&
+                relatedNodes.has(edge.target)
+              : relatedNodes.has(edge.source) &&
+                relatedNodes.has(edge.target);
 
           return (
             <DependencyRoad
@@ -408,7 +521,9 @@ function CityScene({
               start={positions[edge.source]}
               end={positions[edge.target]}
               active={active}
-              executionMode={Boolean(executionFrame)}
+              executionMode={
+                Boolean(executionFrame)
+              }
               replay={
                 executionFrame
                   ? active
@@ -418,30 +533,41 @@ function CityScene({
           );
         })}
 
+      {/* Repository symbol buildings */}
+
       {graph.nodes.map((node) => (
+
         <Building
           key={node.id}
           node={node}
           position={positions[node.id]}
+
           selected={
             executionFrame
               ? executionFrame.activeNodeId === node.id
               : selectedId === node.id
           }
+
           impacted={
             executionFrame
               ? executionFrame.failed?.includes(node.id)
               : impacted.includes(node.id)
           }
+
           executionStatus={
             getExecutionStatus(
               node.id,
               executionFrame
             )
           }
+
           colorMode={colorMode}
-          onSelect={() => onSelect(node.id)}
+
+          onSelect={() =>
+            onSelect(node.id)
+          }
         />
+
       ))}
 
       <OrbitControls
@@ -449,23 +575,30 @@ function CityScene({
         enableDamping
         dampingFactor={0.08}
         minDistance={5}
-        maxDistance={150}
+        maxDistance={250}
         maxPolarAngle={Math.PI / 2.05}
         target={[0, 2, 0]}
       />
 
       <CameraController
+
         focusPosition={
           focusNode
             ? positions[focusNode.id]
             : null
         }
+
         buildingHeight={
           focusNode
-            ? Math.max(1, focusNode.loc / 45)
+            ? Math.max(
+                1,
+                (focusNode.loc || 0) / 45
+              )
             : 4
         }
+
         resetKey={focusKey}
+
         enabled
       />
 
@@ -473,6 +606,7 @@ function CityScene({
         alignment="bottom-right"
         margin={[80, 80]}
       >
+
         <GizmoViewport
           axisColors={[
             "#ef4444",
@@ -481,11 +615,12 @@ function CityScene({
           ]}
           labelColor="white"
         />
+
       </GizmoHelper>
+
     </>
   );
 }
-
 
 // ======================================================
 // REUSABLE UI COMPONENTS
@@ -496,12 +631,17 @@ function Metric({ icon: Icon, label, value }) {
     <div className="city-stat-card">
 
       <div className="city-stat-icon">
+
         <Icon size={19} />
+
       </div>
 
       <div>
+
         <span>{label}</span>
+
         <h3>{value}</h3>
+
       </div>
 
     </div>
@@ -511,11 +651,13 @@ function Metric({ icon: Icon, label, value }) {
 function Detail({ label, value, color }) {
   return (
     <div className="city-detail-row">
+
       <span>{label}</span>
 
       <strong style={{ color }}>
         {value}
       </strong>
+
     </div>
   );
 }
@@ -523,15 +665,18 @@ function Detail({ label, value, color }) {
 function LegendItem({ color, label }) {
   return (
     <div className="city-legend-item">
+
       <span
-        style={{ backgroundColor: color }}
+        style={{
+          backgroundColor: color
+        }}
       />
 
       {label}
+
     </div>
   );
 }
-
 
 // ======================================================
 // MAIN CODE CITY COMPONENT
@@ -539,14 +684,68 @@ function LegendItem({ color, label }) {
 
 export default function CodeCity() {
 
-  // Shared graph context
   const {
     graph,
     sourceFiles,
-    isMock
+    isMock,
+    navigateToLocation
   } = useGraph();
 
-  const cityGraph = graph;
+  // Create city graph using actual repository symbols
+
+  const cityGraph = useMemo(() => {
+
+    const nodes = graph.nodes
+      .filter(isVisibleSymbol)
+      .map((node) => ({
+        ...node,
+
+        label:
+          node.label ||
+          node.name ||
+          node.id,
+
+        folder:
+          node.folder ||
+          node.file
+            .split("/")
+            .slice(0, -1)
+            .join("/") ||
+          "root",
+
+        loc:
+          Number(
+            node.loc ??
+            node.metrics?.loc ??
+            0
+          ) || 0,
+
+        complexity:
+          Number(
+            node.complexity ??
+            node.metrics?.complexity ??
+            0
+          ) || 0
+      }));
+
+    const ids = new Set(
+      nodes.map((node) => node.id)
+    );
+
+    const edges = graph.edges.filter(
+      (edge) =>
+        isCallEdge(edge) &&
+        ids.has(edge.source) &&
+        ids.has(edge.target)
+    );
+
+    return {
+      ...graph,
+      nodes,
+      edges
+    };
+
+  }, [graph]);
 
   // Selection and camera
 
@@ -592,9 +791,8 @@ export default function CodeCity() {
   const [executionKey, setExecutionKey] =
     useState(0);
 
-
   // ====================================================
-  // SELECTED MODULES
+  // SELECTED SYMBOLS
   // ====================================================
 
   const selectedNode = cityGraph.nodes.find(
@@ -611,7 +809,6 @@ export default function CodeCity() {
 
   const sourceNode =
     focusedNode || inspectedNode;
-
 
   // ====================================================
   // AUTOMATIC IMPACT TOUR
@@ -631,21 +828,27 @@ export default function CodeCity() {
       const item = tour[tourStep];
 
       setImpacted((previous) => [
-        ...new Set([...previous, item.id])
+        ...new Set([
+          ...previous,
+          item.id
+        ])
       ]);
 
       setFocusId(item.id);
 
-      setFocusKey((previous) => previous + 1);
+      setFocusKey(
+        (previous) => previous + 1
+      );
 
-      setTourStep((previous) => previous + 1);
+      setTourStep(
+        (previous) => previous + 1
+      );
 
     }, 1800);
 
     return () => clearTimeout(timer);
 
   }, [tour, tourStep]);
-
 
   // ====================================================
   // RESET WHEN REPOSITORY CHANGES
@@ -654,22 +857,30 @@ export default function CodeCity() {
   useEffect(() => {
 
     setSelectedId(null);
+
     setFocusId(null);
-    setFocusKey((previous) => previous + 1);
+
+    setFocusKey(
+      (previous) => previous + 1
+    );
 
     setAnalysis(null);
+
     setImpacted([]);
 
     setTour([]);
+
     setTourStep(0);
 
     setReplay(false);
+
     setExecutionFrame(null);
 
-    setExecutionKey((previous) => previous + 1);
+    setExecutionKey(
+      (previous) => previous + 1
+    );
 
   }, [cityGraph]);
-
 
   // ====================================================
   // REPOSITORY METRICS
@@ -677,26 +888,53 @@ export default function CodeCity() {
 
   const metrics = useMemo(() => {
 
+    const folders = new Set(
+      cityGraph.nodes.map(
+        (node) => node.folder || "root"
+      )
+    );
+
+    // Avoid counting module, class and function
+    // source lines multiple times.
+
+    const sourceLOC = Object.values(
+      sourceFiles || {}
+    )
+      .filter(
+        (source) =>
+          typeof source === "string"
+      )
+      .reduce(
+        (total, source) =>
+          total +
+          (source.length
+            ? source.split(/\r?\n/).length
+            : 0),
+        0
+      );
+
+    const fallbackLOC =
+      cityGraph.nodes.reduce(
+        (total, node) =>
+          total + (node.loc || 0),
+        0
+      );
+
+    const totalLOC =
+      graph.stats?.total_loc ??
+      (sourceLOC || fallbackLOC);
+
     return {
       modules: cityGraph.nodes.length,
 
       dependencies: cityGraph.edges.length,
 
-      folders: new Set(
-        cityGraph.nodes.map(
-          (node) => node.folder
-        )
-      ).size,
+      folders: folders.size,
 
-      totalLOC: cityGraph.nodes.reduce(
-        (total, node) =>
-          total + (node.loc || 0),
-        0
-      )
+      totalLOC
     };
 
-  }, [cityGraph]);
-
+  }, [cityGraph, graph, sourceFiles]);
 
   // ====================================================
   // EXECUTION FRAME HANDLER
@@ -720,9 +958,11 @@ export default function CodeCity() {
       };
 
       setTour([]);
+
       setTourStep(0);
 
       setAnalysis(null);
+
       setImpacted([]);
 
       setReplay(false);
@@ -739,10 +979,10 @@ export default function CodeCity() {
           (previous) => previous + 1
         );
       }
+
     },
     []
   );
-
 
   // ====================================================
   // RESET EXECUTION
@@ -753,6 +993,7 @@ export default function CodeCity() {
     setExecutionFrame(null);
 
     setSelectedId(null);
+
     setFocusId(null);
 
     setFocusKey(
@@ -760,15 +1001,16 @@ export default function CodeCity() {
     );
 
     setAnalysis(null);
+
     setImpacted([]);
 
     setTour([]);
+
     setTourStep(0);
 
     setReplay(false);
 
   }, []);
-
 
   // ====================================================
   // BUILDING SELECTION
@@ -794,9 +1036,11 @@ export default function CodeCity() {
     );
 
     setTour([]);
+
     setTourStep(0);
 
     setSelectedId(nodeId);
+
     setFocusId(nodeId);
 
     setFocusKey(
@@ -804,11 +1048,11 @@ export default function CodeCity() {
     );
 
     setAnalysis(null);
+
     setImpacted([]);
 
     setReplay(false);
   }
-
 
   // ====================================================
   // BLAST RADIUS SIMULATION
@@ -850,9 +1094,33 @@ export default function CodeCity() {
     );
 
     setTourStep(0);
+
     setTour(ordered);
   }
 
+  // ====================================================
+  // SOURCE CODE NAVIGATION
+  // ====================================================
+
+  function openSource(node) {
+
+    if (!node?.file) return;
+
+    const event = executionFrame?.event;
+
+    const line =
+      event?.nodeId === node.id
+        ? event.line ||
+          node.start_line ||
+          1
+        : node.start_line || 1;
+
+    navigateToLocation(
+      node.file,
+      line,
+      node.id
+    );
+  }
 
   // ====================================================
   // RESET CITY
@@ -871,7 +1139,6 @@ export default function CodeCity() {
     setShowConnections(true);
   }
 
-
   // ====================================================
   // DERIVED IMPACT STATISTICS
   // ====================================================
@@ -888,29 +1155,18 @@ export default function CodeCity() {
   const dependencyCount =
     analysis?.downstream?.length || 0;
 
-  const affectedLOC = cityGraph.nodes
-    .filter(
-      (node) => impacted.includes(node.id)
-    )
-    .reduce(
-      (total, node) => total + node.loc,
-      0
-    );
+  const affectedLOC =
+    analysis?.totalAffectedLOC || 0;
+
+  const affectedFiles =
+    analysis?.totalAffectedFiles || 0;
 
   const exposure =
-    cityGraph.nodes.length > 1
-      ? Math.round(
-          (
-            impacted.length /
-            (cityGraph.nodes.length - 1)
-          ) * 100
-        )
-      : 0;
+    analysis?.impactPercentage || 0;
 
   const isTracking =
     tour.length > 0 &&
     tourStep < tour.length;
-
 
   // ====================================================
   // USER INTERFACE
@@ -924,25 +1180,31 @@ export default function CodeCity() {
       <div className="city-header">
 
         <div>
+
           <div className="city-title">
+
             <Box size={24} />
+
             <h2>3D Code City</h2>
+
           </div>
 
           <p>
             Explore repository architecture as an
             interactive three-dimensional city.
           </p>
+
         </div>
 
         <span className="city-badge">
+
           {isMock
             ? "SAMPLE GRAPH"
             : "REPOSITORY GRAPH"}
+
         </span>
 
       </div>
-
 
       {/* REPOSITORY STATISTICS */}
 
@@ -950,13 +1212,13 @@ export default function CodeCity() {
 
         <Metric
           icon={Box}
-          label="Modules"
+          label="Symbols"
           value={metrics.modules}
         />
 
         <Metric
           icon={Network}
-          label="Dependencies"
+          label="Call Dependencies"
           value={metrics.dependencies}
         />
 
@@ -969,11 +1231,12 @@ export default function CodeCity() {
         <Metric
           icon={Activity}
           label="Lines of Code"
-          value={metrics.totalLOC.toLocaleString()}
+          value={
+            metrics.totalLOC.toLocaleString()
+          }
         />
 
       </div>
-
 
       {/* VISUALIZATION TOOLBAR */}
 
@@ -991,7 +1254,9 @@ export default function CodeCity() {
               setColorMode("complexity")
             }
           >
+
             Complexity
+
           </button>
 
           <button
@@ -1004,12 +1269,16 @@ export default function CodeCity() {
               setColorMode("folder")
             }
           >
+
             Districts
+
           </button>
 
           <button
             className={
-              showConnections ? "active" : ""
+              showConnections
+                ? "active"
+                : ""
             }
             onClick={() =>
               setShowConnections(
@@ -1017,11 +1286,13 @@ export default function CodeCity() {
               )
             }
           >
+
             <Network size={15} />
 
             {showConnections
               ? "Hide Connections"
               : "Show Connections"}
+
           </button>
 
         </div>
@@ -1029,30 +1300,39 @@ export default function CodeCity() {
         <div className="city-toolbar-group">
 
           <button
-            className={replay ? "active" : ""}
-            disabled={Boolean(executionFrame)}
+            className={
+              replay ? "active" : ""
+            }
+            disabled={
+              Boolean(executionFrame) ||
+              !cityGraph.edges.length
+            }
             onClick={() =>
               setReplay(
                 (previous) => !previous
               )
             }
           >
+
             <Play size={15} />
 
             {replay
               ? "Stop Data Flow"
               : "Animate Data Flow"}
+
           </button>
 
           <button onClick={resetCity}>
+
             <RotateCcw size={15} />
+
             Reset City
+
           </button>
 
         </div>
 
       </div>
-
 
       {/* EXECUTION REPLAY */}
 
@@ -1063,7 +1343,6 @@ export default function CodeCity() {
         onReset={resetExecution}
       />
 
-
       {/* CITY AND INSPECTOR */}
 
       <div className="city-layout">
@@ -1073,57 +1352,83 @@ export default function CodeCity() {
           <div className="city-canvas-overlay">
 
             <span>
+
               <span className="city-live-dot" />
 
               {executionFrame
                 ? "EXECUTION REPLAY"
                 : isTracking
-                ? "TRACKING IMPACT"
-                : "INTERACTIVE CITY"}
+                  ? "TRACKING IMPACT"
+                  : "INTERACTIVE CITY"}
+
             </span>
 
             <small>
+
               Drag to rotate · Scroll to zoom
+
             </small>
 
           </div>
 
-          <Canvas
-            shadows
-            dpr={[1, 1.5]}
-            camera={{
-              position: [24, 24, 30],
-              fov: 45,
-              near: 0.1,
-              far: 500
-            }}
-          >
+          {cityGraph.nodes.length > 0 ? (
 
-            <CityScene
-              graph={cityGraph}
-              selectedId={selectedId}
-              onSelect={selectBuilding}
-              impacted={impacted}
-              replay={replay}
-              colorMode={colorMode}
-              showConnections={showConnections}
-              focusId={focusId}
-              focusKey={focusKey}
-              executionFrame={executionFrame}
-            />
+            <Canvas
+              shadows
+              dpr={[1, 1.5]}
+              camera={{
+                position: [24, 24, 30],
+                fov: 45,
+                near: 0.1,
+                far: 1000
+              }}
+            >
 
-          </Canvas>
+              <CityScene
+                graph={cityGraph}
+                selectedId={selectedId}
+                onSelect={selectBuilding}
+                impacted={impacted}
+                replay={replay}
+                colorMode={colorMode}
+                showConnections={showConnections}
+                focusId={focusId}
+                focusKey={focusKey}
+                executionFrame={executionFrame}
+                analysis={analysis}
+              />
+
+            </Canvas>
+
+          ) : (
+
+            <div className="city-empty-state">
+
+              <Box size={36} />
+
+              <h4>No repository symbols available</h4>
+
+              <p>
+                Load a supported repository to
+                generate the 3D Code City.
+              </p>
+
+            </div>
+
+          )}
 
         </div>
 
-
-        {/* MODULE INSPECTOR */}
+        {/* SYMBOL INSPECTOR */}
 
         <aside className="city-inspector">
 
           <div className="city-inspector-heading">
+
             <Box size={18} />
-            <h3>Module Inspector</h3>
+
+            <h3>Symbol Inspector</h3>
+
           </div>
 
           {inspectedNode ? (
@@ -1162,8 +1467,11 @@ export default function CodeCity() {
               <div className="city-details">
 
                 <Detail
-                  label="Module Type"
-                  value={inspectedNode.type}
+                  label="Symbol Type"
+                  value={
+                    inspectedNode.type ||
+                    inspectedNode.kind
+                  }
                 />
 
                 <Detail
@@ -1182,6 +1490,22 @@ export default function CodeCity() {
                   color={getComplexityColor(
                     inspectedNode.complexity
                   )}
+                />
+
+                <Detail
+                  label="Start Line"
+                  value={
+                    inspectedNode.start_line ||
+                    "—"
+                  }
+                />
+
+                <Detail
+                  label="End Line"
+                  value={
+                    inspectedNode.end_line ||
+                    "—"
+                  }
                 />
 
                 <Detail
@@ -1209,21 +1533,47 @@ export default function CodeCity() {
               </div>
 
               <p className="city-description">
-                {inspectedNode.description}
+
+                {inspectedNode.description ||
+                  inspectedNode.signature ||
+                  "Repository source symbol."}
+
               </p>
+
+              <button
+                className="city-impact-button"
+                disabled={!inspectedNode.file}
+                onClick={() =>
+                  openSource(inspectedNode)
+                }
+                style={{
+                  marginBottom: 8
+                }}
+              >
+
+                <Box size={17} />
+
+                Open in Code Explorer
+
+              </button>
 
               {!executionFrame && (
 
                 <button
                   className="city-impact-button"
                   onClick={simulateImpact}
-                  disabled={isTracking}
+                  disabled={
+                    isTracking ||
+                    !selectedId
+                  }
                 >
+
                   <Radar size={17} />
 
                   {isTracking
                     ? "Simulating Impact..."
                     : "Simulate Blast Radius"}
+
                 </button>
 
               )}
@@ -1240,14 +1590,13 @@ export default function CodeCity() {
 
               <p>
                 Click any building to inspect
-                its source module, complexity
+                its source symbol, complexity
                 and dependencies.
               </p>
 
             </div>
 
           )}
-
 
           {/* IMPACT RESULTS */}
 
@@ -1256,12 +1605,15 @@ export default function CodeCity() {
             <div className="city-impact-results">
 
               <h3>
+
                 <Radar size={17} />
+
                 Blast Radius Results
+
               </h3>
 
               <Detail
-                label="Affected Modules"
+                label="Affected Symbols"
                 value={
                   `${impacted.length}/${affectedCount}`
                 }
@@ -1278,6 +1630,11 @@ export default function CodeCity() {
                 label="Indirect Impact"
                 value={indirectCount}
                 color={COLORS.indirect}
+              />
+
+              <Detail
+                label="Affected Files"
+                value={affectedFiles}
               />
 
               <Detail
@@ -1307,20 +1664,32 @@ export default function CodeCity() {
                   analysis.riskLevel === "HIGH"
                     ? COLORS.high
                     : analysis.riskLevel === "MEDIUM"
-                    ? COLORS.medium
-                    : COLORS.low
+                      ? COLORS.medium
+                      : COLORS.low
                 }
               />
 
+              {affectedCount === 0 && (
+
+                <p className="city-description">
+
+                  No resolved callers were found
+                  for this symbol.
+
+                </p>
+
+              )}
+
               <p className="city-description">
-                Estimated impact based on static
-                repository dependencies.
+
+                Estimated total impact based on
+                resolved static call dependencies.
+
               </p>
 
             </div>
 
           )}
-
 
           {/* EXECUTION DETAILS */}
 
@@ -1329,8 +1698,11 @@ export default function CodeCity() {
             <div className="city-impact-results">
 
               <h3>
+
                 <Activity size={17} />
+
                 Execution Status
+
               </h3>
 
               <Detail
@@ -1342,41 +1714,53 @@ export default function CodeCity() {
               />
 
               <Detail
-                label="Visited Modules"
+                label="Source Line"
                 value={
-                  executionFrame.visited?.length || 0
+                  executionFrame.event?.line ||
+                  "—"
+                }
+              />
+
+              <Detail
+                label="Visited Symbols"
+                value={
+                  executionFrame.visited?.length ||
+                  0
                 }
                 color={COLORS.low}
               />
 
               <Detail
-                label="Failed Modules"
+                label="Failed Symbols"
                 value={
-                  executionFrame.failed?.length || 0
+                  executionFrame.failed?.length ||
+                  0
                 }
                 color={COLORS.high}
               />
 
               <p className="city-description">
+
                 Simulated execution based on
-                the repository dependency graph.
+                the repository call graph.
+
               </p>
 
             </div>
 
           )}
 
-
-          {/* MODULE NAVIGATION */}
+          {/* SYMBOL NAVIGATION */}
 
           <div className="city-module-list">
 
-            <h4>Repository Modules</h4>
+            <h4>Repository Symbols</h4>
 
             {cityGraph.nodes.map((node) => (
 
               <button
                 key={node.id}
+                title={node.file}
                 className={
                   selectedId === node.id ||
                   focusId === node.id
@@ -1405,9 +1789,13 @@ export default function CodeCity() {
                   }}
                 />
 
-                <span>{node.label}</span>
+                <span>
+                  {node.label}
+                </span>
 
-                <small>{node.loc} LOC</small>
+                <small>
+                  {node.loc} LOC
+                </small>
 
               </button>
 
@@ -1419,7 +1807,6 @@ export default function CodeCity() {
 
       </div>
 
-
       {/* MONACO SOURCE CODE EDITOR */}
 
       <SourceCodePanel
@@ -1427,7 +1814,6 @@ export default function CodeCity() {
         executionFrame={executionFrame}
         sourceFiles={sourceFiles}
       />
-
 
       {/* LEGEND */}
 
@@ -1465,12 +1851,12 @@ export default function CodeCity() {
 
             <LegendItem
               color={COLORS.high}
-              label="Impacted Module"
+              label="Impacted Symbol"
             />
 
             <LegendItem
               color={COLORS.dependency}
-              label="Dependency"
+              label="Call Dependency"
             />
 
             <LegendItem
@@ -1501,7 +1887,7 @@ export default function CodeCity() {
 
             <LegendItem
               color={COLORS.dependency}
-              label="Dependency"
+              label="Call Dependency"
             />
 
             <LegendItem
@@ -1518,9 +1904,10 @@ export default function CodeCity() {
       <div className="city-footer">
 
         Building height represents lines of code.
-        Building color represents complexity or
-        execution status. Districts represent
-        repository folders.
+        Building color represents complexity,
+        district or execution status.
+        Districts represent repository folders.
+        Roads represent resolved call dependencies.
 
       </div>
 
