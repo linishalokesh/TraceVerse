@@ -195,9 +195,9 @@ function Workspace({ active, setActive }) {
         {/* HERO */}
         <section className="overview-hero">
           <div className="hero-content">
-            <div className="eyebrow">PROJECT / OVERVIEW</div>
-            <h1>{g.project.name}</h1>
-            <p>{g.project.language} workspace · {Object.keys(g.files).length} source files</p>
+            <div className="eyebrow">TRACEVERSE / CODE INTELLIGENCE</div>
+            <h1>See the system.<br/><span>Not just the code.</span></h1>
+            <p>Understand how your codebase works. Explore architecture, trace execution and uncover hidden dependencies.</p>
 
             <div className="hero-actions">
               <button
@@ -218,19 +218,15 @@ function Workspace({ active, setActive }) {
 
           </div>
 
-          <div className="hero-visual">
-            <div className="visual-header"><span>Source files</span><span>{Object.keys(g.files).length} total</span></div>
-            <div className="project-preview">
-
-              <div className="preview-files">
-                {Object.keys(g.files).slice(0, 4).map(file => (
-                  <button key={file} title={file} onClick={() => navigateToLocation(file, 1)}>
-                    <FileCode2 size={15} /><span>{file}</span><ChevronRight size={14} />
-                  </button>
-                ))}
+          <div className="hero-visual overview-editor">
+            <div className="visual-header"><span>Source preview</span><span>{g.project.language}</span></div>
+            {Object.entries(g.files).slice(0, 1).map(([file, source]) => (
+              <div className="overview-code-window" key={file}>
+                <button className="overview-code-tab" onClick={() => navigateToLocation(file, 1)}><FileCode2 size={14}/><span>{file}</span><ArrowUpRight size={14}/></button>
+                <pre>{String(source).split("\n").slice(0, 8).map((line, i) => <span className="overview-code-line" key={i}><i>{String(i + 1).padStart(2, "0")}</i><code>{line || " "}</code></span>)}</pre>
+                <div className="overview-code-footer"><span>Active repository</span><span>UTF-8</span></div>
               </div>
-              <button className="text-button" onClick={() => handleNavigation("Architecture Map")}>Open source map <ArrowUpRight size={15} /></button>
-            </div>
+            ))}
           </div>
         </section>
 
