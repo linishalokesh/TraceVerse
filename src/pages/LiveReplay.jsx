@@ -20,7 +20,7 @@ export default function LiveReplay() {
     }
   }, [play, i, steps.length]);
   return (
-    <section className="studio-page">
+    <section className="studio-page replay-page">
       <header>
         <small>{g.project.name} · Simulated trace</small>
         <h1>Live Replay</h1>
