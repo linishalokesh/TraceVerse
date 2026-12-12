@@ -20,7 +20,6 @@ import {
   Settings,
   ShieldCheck,
   UploadCloud,
-  Clock3,
   CheckCircle2,
   Plus,
 } from "lucide-react";
@@ -49,8 +48,6 @@ function Workspace({ active, setActive }) {
     ingestFile,
     parseStatus,
     ingestGitHubRepo,
-    loadSampleProject,
-    availableProjects,
     navigateToLocation,
   } = useGraph();
   const [repo, setRepo] = useState(null);
@@ -81,15 +78,6 @@ function Workspace({ active, setActive }) {
     },
   ];
 
-  const projects = availableProjects.map((p) => ({
-    name: p.project.name,
-    lang: p.project.language,
-    files: Object.keys(p.files).length,
-    functions: p.nodes.filter((n) => ["function", "procedure"].includes(n.kind))
-      .length,
-    color: "var(--accent)",
-    status: "Analyzed",
-  }));
   const [url, setUrl] = useState(""),
     folderRef = useRef(null),
     searchRef = useRef(null);
@@ -271,58 +259,9 @@ function Workspace({ active, setActive }) {
           <div className="workspace-main">
             <div className="section-heading">
               <div>
-                
-                <h2>Sample projects</h2>
-                <p>Open a sample or import your own code.</p>
+                <h2>Import a repository</h2>
+                <p>Upload your own code or analyze a GitHub repository.</p>
               </div>
-
-
-            </div>
-
-            <div className="project-list">
-              {projects.map((project) => (
-                <div className="project-row" key={project.name}>
-
-                  <div
-                    className="project-icon"
-                    style={{ "--project-color": project.color }}
-                  >
-                    <FileCode2 size={19} />
-                  </div>
-
-                  <div className="project-info">
-                    <strong>{project.name}</strong>
-                    <span>
-                      {project.lang} · {project.files} files ·{" "}
-                      {project.functions} functions
-                    </span>
-                  </div>
-
-                  <span
-                    className={`project-status ${project.status === "Analyzed" ? "complete" : "pending"}`}
-                  >
-                    {project.status === "Analyzed" ? (
-                      <CheckCircle2 size={13} />
-                    ) : (
-                      <Clock3 size={13} />
-                    )}
-                    {project.status}
-                  </span>
-
-                  <button
-                    className="project-open"
-                    aria-label={`Open ${project.name}`}
-                    onClick={() => {
-                      loadSampleProject(project.name);
-                      setRepo(null);
-                      handleNavigation("Code Explorer");
-                      setNotice(`Opened ${project.name} workspace`);
-                    }}
-                  >
-                    <ArrowUpRight size={17} />
-                  </button>
-                </div>
-              ))}
             </div>
 
             {/* UPLOAD */}
