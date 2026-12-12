@@ -19,7 +19,7 @@
 }
 
 .detective-eyebrow {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -53,7 +53,7 @@
 }
 
 .detective-scan span {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 15px;
 }
 
@@ -98,15 +98,15 @@
 }
 
 .detective-stat .error-number {
-  color: #ff8490;
+  color: #d99a9e;
 }
 
 .detective-stat .warning-number {
-  color: #ff8490;
+  color: #d99a9e;
 }
 
 .detective-stat .health-number {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 14px;
 }
 
@@ -146,7 +146,7 @@
 }
 
 .panel-index {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 9px;
   font-weight: 800;
 }
@@ -182,7 +182,7 @@
 }
 
 .file-status {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -214,7 +214,7 @@
 }
 
 .detective-code-line.active-issue {
-  border-left-color: #71333c;
+  border-left-color: #65434a;
   background: #1b1b1f;
 }
 
@@ -239,12 +239,12 @@
 }
 
 .line-indicator.error {
-  color: #ff8490;
+  color: #d99a9e;
   background: #1b1b1f;
 }
 
 .line-indicator.warning {
-  color: #ff8490;
+  color: #d99a9e;
   background: #1b1b1f;
 }
 
@@ -268,7 +268,7 @@
 /* ISSUE LIST */
 
 .issue-count {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -307,7 +307,7 @@
 }
 
 .detective-issue.selected {
-  border-left-color: #71333c;
+  border-left-color: #65434a;
   background: #1b1b1f;
 }
 
@@ -332,7 +332,7 @@
 
 .issue-arrow {
   flex-shrink: 0;
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 15px;
 }
 
@@ -364,12 +364,12 @@
 }
 
 .detail-severity.error {
-  color: #ff8490;
+  color: #d99a9e;
   background: #1b1b1f;
 }
 
 .detail-severity.warning {
-  color: #ff8490;
+  color: #d99a9e;
   background: #1b1b1f;
 }
 
@@ -394,7 +394,7 @@
 }
 
 .suggested-fix-title {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -411,7 +411,7 @@
   margin: 0;
   padding: 12px;
   overflow-x: auto;
-  border-left: 2px solid #71333c;
+  border-left: 2px solid #65434a;
   background: #17171a;
   color: #e4e4e9;
   font: 10px/1.7 'SFMono-Regular', Consolas, monospace;
@@ -426,7 +426,7 @@
   padding: 11px;
   border: 1px solid #34343a;
   background: #1b1b1f;
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 9px;
   line-height: 1.6;
 }
@@ -478,4 +478,4 @@
   }
 }
 
-.detective-modes{display:flex;flex-wrap:wrap;gap:.4rem}.detective-modes button,.detective-detail button:not(.detective-issue){color: inherit;background: transparent;border: 1px solid #71333c;padding:.5rem .75rem;cursor:pointer}.detective-modes [aria-pressed=true]{border-color: #71333c;color: #ff8490}.detective-code-panel textarea{display:block;width:100%;min-height:8rem;background: #17171a;color: #e4e4e9;padding:1rem;font-family:monospace}
+.detective-modes{display:flex;flex-wrap:wrap;gap:.4rem}.detective-modes button,.detective-detail button:not(.detective-issue){color: inherit;background: transparent;border: 1px solid #65434a;padding:.5rem .75rem;cursor:pointer}.detective-modes [aria-pressed=true]{border-color: #65434a;color: #d99a9e}.detective-code-panel textarea{display:block;width:100%;min-height:8rem;background: #17171a;color: #e4e4e9;padding:1rem;font-family:monospace}
