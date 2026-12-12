@@ -1,30 +1,250 @@
 // TRACEVERSE - UNIFIED GRAPH DATA ADAPTER
 
-function normalizeEdgeType(type) {
-  const types = {
-    calls: "call",
-    imports: "import",
-    inherits: "inheritance",
-    contains: "contains"
-  };
+/* =========================================
+   NORMALIZE FILE PATH
+========================================= */
 
-  return types[type] || type || "dependency";
+function normalizePath(path) {
+  return String(path || "")
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "");
 }
 
+/* =========================================
+   NORMALIZE EDGE TYPE
+========================================= */
+
+function normalizeEdgeType(type) {
+  const value = String(type || "")
+    .trim()
+    .toLowerCase();
+
+  const types = {
+    call: "call",
+    calls: "call",
+
+    import: "import",
+    imports: "import",
+
+    inherit: "inheritance",
+    inherits: "inheritance",
+    inheritance: "inheritance",
+
+    contains: "contains",
+    containment: "contains",
+
+    dependency: "dependency",
+    dependencies: "dependency"
+  };
+
+  return types[value] || value || "dependency";
+}
+
+/* =========================================
+   RESOLVE EDGE TYPE
+========================================= */
+
+function resolveEdgeType(edge) {
+  const candidates = [
+    edge.originalType,
+    edge.type,
+    edge.kind
+  ]
+    .filter(Boolean)
+    .map(normalizeEdgeType);
+
+  const specificType = candidates.find(
+    (type) => type !== "dependency"
+  );
+
+  return specificType || "dependency";
+}
+
+/* =========================================
+   NORMALIZE NODE TYPE
+========================================= */
+
+function normalizeNodeType(type) {
+  const value = String(type || "module")
+    .trim()
+    .toLowerCase();
+
+  const types = {
+    functions: "function",
+    methods: "method",
+    procedures: "procedure",
+    modules: "module",
+    classes: "class",
+    packages: "package"
+  };
+
+  return types[value] || value;
+}
+
+/* =========================================
+   NORMALIZE BOOLEAN VALUES
+========================================= */
+
+function normalizeBoolean(value) {
+  if (typeof value === "string") {
+    const normalized = value
+      .trim()
+      .toLowerCase();
+
+    if (
+      normalized === "false" ||
+      normalized === "0" ||
+      normalized === ""
+    ) {
+      return false;
+    }
+
+    if (
+      normalized === "true" ||
+      normalized === "1"
+    ) {
+      return true;
+    }
+  }
+
+  return Boolean(value);
+}
+
+/* =========================================
+   NORMALIZE NUMERIC VALUES
+========================================= */
+
+function normalizeNumber(value, fallback = 0) {
+  if (
+    value === null ||
+    value === undefined ||
+    value === ""
+  ) {
+    return fallback;
+  }
+
+  const number = Number(value);
+
+  return Number.isFinite(number)
+    ? number
+    : fallback;
+}
+
+/* =========================================
+   NORMALIZE SOURCE LINE
+========================================= */
+
+function normalizeLine(value) {
+  const line = normalizeNumber(value, 0);
+
+  return line > 0
+    ? Math.floor(line)
+    : null;
+}
+
+/* =========================================
+   SOURCE CODE MAPPING
+========================================= */
+
 function getSourceMapping(files) {
-  if (!files || Array.isArray(files)) {
+  if (!files || typeof files !== "object") {
     return {};
   }
 
-  return Object.fromEntries(
-    Object.entries(files).filter(
-      ([, content]) => typeof content === "string"
-    )
+  const mapping = {};
+
+  if (Array.isArray(files)) {
+    files.forEach((file) => {
+      const path = normalizePath(
+        file.path || file.file
+      );
+
+      const content =
+        file.content ??
+        file.sourceCode ??
+        file.code;
+
+      if (
+        path &&
+        typeof content === "string"
+      ) {
+        mapping[path] = content;
+      }
+    });
+
+    return mapping;
+  }
+
+  Object.entries(files).forEach(
+    ([path, content]) => {
+      const normalizedPath =
+        normalizePath(path);
+
+      if (typeof content === "string") {
+        mapping[normalizedPath] = content;
+      }
+    }
   );
+
+  return mapping;
 }
 
+/* =========================================
+   NORMALIZE BRANCH INFORMATION
+========================================= */
+
+function normalizeBranches(branches) {
+  if (!Array.isArray(branches)) {
+    return [];
+  }
+
+  return branches
+    .filter(
+      (branch) =>
+        branch &&
+        typeof branch === "object"
+    )
+    .map((branch) => ({
+      ...branch,
+
+      type: String(
+        branch.type ||
+        branch.kind ||
+        "condition"
+      ).toLowerCase(),
+
+      line: normalizeLine(
+        branch.line ??
+        branch.start_line
+      ),
+
+      end_line: normalizeLine(
+        branch.end_line
+      ),
+
+      condition:
+        branch.condition ?? null,
+
+      depth: normalizeNumber(
+        branch.depth,
+        0
+      ),
+
+      calls: Array.isArray(branch.calls)
+        ? branch.calls
+        : []
+    }));
+}
+
+/* =========================================
+   MAIN GRAPH NORMALIZATION
+========================================= */
+
 export function normalizeGraph(rawGraph) {
-  if (!rawGraph || typeof rawGraph !== "object") {
+  if (
+    !rawGraph ||
+    typeof rawGraph !== "object"
+  ) {
     throw new Error("Invalid graph data");
   }
 
@@ -36,57 +256,78 @@ export function normalizeGraph(rawGraph) {
     throw new Error("Graph edges are missing");
   }
 
-  // Repository information
+  /* REPOSITORY INFORMATION */
 
   const language =
     rawGraph.project?.language ||
     rawGraph.repository?.language ||
-    Object.keys(rawGraph.stats?.languages || {})[0] ||
-    rawGraph.nodes.find((node) => node.language)?.language ||
+    Object.keys(
+      rawGraph.stats?.languages || {}
+    )[0] ||
+    rawGraph.nodes.find(
+      (node) => node.language
+    )?.language ||
     "Unknown";
 
   const repository = {
+    ...rawGraph.repository,
+
     name:
       rawGraph.repo_name ||
+      rawGraph.repository?.name ||
       rawGraph.project?.name ||
       "Repository",
 
     language,
 
-    isMock: false,
-
-    ...rawGraph.repository
+    isMock: normalizeBoolean(
+      rawGraph.repository?.isMock
+    )
   };
 
-  // Normalize repository nodes
+  /* =========================================
+     NORMALIZE REPOSITORY NODES
+  ========================================= */
 
   const nodes = rawGraph.nodes.map((node) => {
     if (node.id == null) {
-      throw new Error("Graph node is missing an ID");
+      throw new Error(
+        "Graph node is missing an ID"
+      );
     }
 
-    const file = String(
-      node.file || node.path || ""
-    ).replace(/\\/g, "/");
+    const file = normalizePath(
+      node.file || node.path
+    );
 
-    const type =
-      node.type || node.kind || "module";
+    const type = normalizeNodeType(
+      node.type || node.kind
+    );
 
     const loc = Math.max(
       0,
-      Number(
+      normalizeNumber(
         node.loc ??
         node.metrics?.loc ??
-        node.linesOfCode
-      ) || 0
+        node.linesOfCode,
+        0
+      )
     );
 
     const complexity = Math.max(
       0,
-      Number(
+      normalizeNumber(
         node.complexity ??
-        node.metrics?.complexity
-      ) || 0
+        node.metrics?.complexity,
+        0
+      )
+    );
+
+    const label = String(
+      node.label ||
+      node.name ||
+      file.split("/").pop() ||
+      node.id
     );
 
     return {
@@ -94,28 +335,31 @@ export function normalizeGraph(rawGraph) {
 
       id: String(node.id),
 
-      label: String(
-        node.label ||
-        node.name ||
-        file.split("/").pop() ||
-        node.id
-      ),
+      label,
 
       name:
         node.name ||
-        node.label ||
-        String(node.id),
+        label,
 
       type,
 
-      kind: node.kind || type,
+      kind: normalizeNodeType(
+        node.kind || type
+      ),
 
       file,
 
-      folder:
+      folder: normalizePath(
         node.folder ||
-        file.split("/").slice(0, -1).join("/") ||
-        "root",
+        file.split("/")
+          .slice(0, -1)
+          .join("/") ||
+        "root"
+      ),
+
+      language:
+        node.language ||
+        language,
 
       loc,
 
@@ -127,13 +371,23 @@ export function normalizeGraph(rawGraph) {
         complexity
       },
 
-      start_line: node.start_line ?? null,
+      start_line: normalizeLine(
+        node.start_line ??
+        node.startLine
+      ),
 
-      end_line: node.end_line ?? null,
+      end_line: normalizeLine(
+        node.end_line ??
+        node.endLine
+      ),
 
-      parent: node.parent ?? null,
+      parent:
+        node.parent != null
+          ? String(node.parent)
+          : null,
 
-      signature: node.signature ?? null,
+      signature:
+        node.signature ?? null,
 
       description:
         node.description ||
@@ -146,9 +400,9 @@ export function normalizeGraph(rawGraph) {
         node.code ??
         null,
 
-      branches: Array.isArray(node.branches)
-        ? node.branches
-        : [],
+      branches: normalizeBranches(
+        node.branches
+      ),
 
       tags: Array.isArray(node.tags)
         ? node.tags
@@ -156,91 +410,209 @@ export function normalizeGraph(rawGraph) {
     };
   });
 
-  // Validate unique node IDs
+  /* VALIDATE UNIQUE NODE IDS */
 
   const nodeIds = new Set(
     nodes.map((node) => node.id)
   );
 
   if (nodeIds.size !== nodes.length) {
-    throw new Error("Duplicate graph node IDs");
+    throw new Error(
+      "Duplicate graph node IDs"
+    );
   }
 
-  // Normalize repository edges
+  /* =========================================
+     NORMALIZE REPOSITORY EDGES
+  ========================================= */
 
-  const edges = rawGraph.edges
-    .filter(
-      (edge) =>
-        edge.source != null &&
-        edge.target != null
-    )
-    .map((edge, index) => {
-      const originalType =
-        edge.originalType ||
-        edge.type ||
-        edge.kind ||
-        "dependency";
+  const edges = [];
 
-      const type = normalizeEdgeType(
-        edge.type || edge.kind || originalType
-      );
+  const discardedEdges = [];
 
-      return {
+  const usedEdgeIds = new Set();
+
+  rawGraph.edges.forEach((edge, index) => {
+    const type = resolveEdgeType(edge);
+
+    /* VALIDATE EDGE ENDPOINTS */
+
+    if (
+      edge.source == null ||
+      edge.target == null
+    ) {
+      discardedEdges.push({
         ...edge,
 
-        id: String(
-          edge.id ?? `edge_${index}`
-        ),
+        normalizedType: type,
 
-        source: String(edge.source),
+        discardReason:
+          "Missing source or target"
+      });
 
-        target: String(edge.target),
+      return;
+    }
 
-        originalType,
+    const source = String(edge.source);
 
-        type,
+    const target = String(edge.target);
 
-        kind: normalizeEdgeType(
-          edge.kind || type
-        ),
+    if (
+      !nodeIds.has(source) ||
+      !nodeIds.has(target)
+    ) {
+      discardedEdges.push({
+        ...edge,
 
-        line: edge.line ?? null,
+        normalizedType: type,
 
-        lines: Array.isArray(edge.lines)
-          ? edge.lines
-          : edge.line != null
-            ? [edge.line]
-            : [],
+        discardReason:
+          "Source or target node not found"
+      });
 
-        count: edge.count ?? 1,
+      return;
+    }
 
-        uncertain: edge.uncertain ?? false,
+    /* ENSURE UNIQUE EDGE IDS */
 
-        confidence: edge.confidence ?? 1,
-
-        reason: edge.reason ?? null
-      };
-    })
-    .filter(
-      (edge) =>
-        nodeIds.has(edge.source) &&
-        nodeIds.has(edge.target)
+    let id = String(
+      edge.id ?? `edge_${index}`
     );
 
-  // Preserve backend file metadata
+    const baseId = id;
 
-  const fileMetadata = Array.isArray(rawGraph.files)
+    let suffix = 1;
+
+    while (usedEdgeIds.has(id)) {
+      id = `${baseId}_${suffix++}`;
+    }
+
+    usedEdgeIds.add(id);
+
+    /* NORMALIZE SOURCE LINES */
+
+    const lines = Array.isArray(edge.lines)
+      ? edge.lines
+          .map(normalizeLine)
+          .filter((line) => line !== null)
+      : [];
+
+    const line = normalizeLine(
+      edge.line
+    );
+
+    if (line !== null) {
+      lines.push(line);
+    }
+
+    const normalizedLines = [
+      ...new Set(lines)
+    ].sort((a, b) => a - b);
+
+    /* NORMALIZE CONFIDENCE */
+
+    const confidence = Math.min(
+      1,
+      Math.max(
+        0,
+        normalizeNumber(
+          edge.confidence,
+          1
+        )
+      )
+    );
+
+    /* PRESERVE UNCERTAIN RELATIONSHIPS */
+
+    const uncertain = normalizeBoolean(
+      edge.uncertain
+    );
+
+    /* ADD NORMALIZED EDGE */
+
+    edges.push({
+      ...edge,
+
+      id,
+
+      source,
+
+      target,
+
+      originalType: type,
+
+      rawType:
+        edge.rawType ??
+        edge.originalType ??
+        edge.type ??
+        edge.kind ??
+        null,
+
+      type,
+
+      kind: type,
+
+      line:
+        line ??
+        normalizedLines[0] ??
+        null,
+
+      lines: normalizedLines,
+
+      count: Math.max(
+        1,
+        normalizeNumber(
+          edge.count,
+          normalizedLines.length || 1
+        )
+      ),
+
+      uncertain,
+
+      confidence,
+
+      reason:
+        edge.reason ?? null
+    });
+  });
+
+  /* =========================================
+     PRESERVE BACKEND FILE METADATA
+  ========================================= */
+
+  const rawFileMetadata = Array.isArray(
+    rawGraph.files
+  )
     ? rawGraph.files
-    : rawGraph.fileMetadata || [];
+    : Array.isArray(rawGraph.fileMetadata)
+      ? rawGraph.fileMetadata
+      : [];
 
-  // Source code mapping for Monaco Editor
+  const fileMetadata = rawFileMetadata.map(
+    (file) => ({
+      ...file,
+
+      path: normalizePath(
+        file.path || file.file
+      )
+    })
+  );
+
+  /* =========================================
+     SOURCE CODE MAPPING
+  ========================================= */
 
   const sourceFiles = {
     ...getSourceMapping(rawGraph.files),
-    ...getSourceMapping(rawGraph.sourceFiles)
+
+    ...getSourceMapping(
+      rawGraph.sourceFiles
+    )
   };
 
-  // Generate districts when not provided
+  /* =========================================
+     GENERATE FILE DISTRICTS
+  ========================================= */
 
   const filePaths = [
     ...new Set([
@@ -256,15 +628,178 @@ export function normalizeGraph(rawGraph) {
     ])
   ];
 
-  const districts = Array.isArray(rawGraph.districts)
+  const districts = Array.isArray(
+    rawGraph.districts
+  )
     ? rawGraph.districts
     : filePaths.map((path) => ({
         id: path,
+
         name: path,
+
         path
       }));
 
-  // Return unified graph
+  /* =========================================
+     GRAPH DIAGNOSTICS
+  ========================================= */
+
+  const rawCallEdges =
+    rawGraph.edges.filter(
+      (edge) =>
+        resolveEdgeType(edge) === "call"
+    );
+
+  const callEdges = edges.filter(
+    (edge) => edge.type === "call"
+  );
+
+  const resolvedCallEdges =
+    callEdges.filter(
+      (edge) => !edge.uncertain
+    );
+
+  const uncertainCallEdges =
+    callEdges.filter(
+      (edge) => edge.uncertain
+    );
+
+  const discardedCallEdges =
+    discardedEdges.filter(
+      (edge) =>
+        edge.normalizedType === "call"
+    );
+
+  const executableSymbols =
+    nodes.filter(
+      (node) =>
+        !node.nodeType &&
+        node.file &&
+        [
+          "function",
+          "method",
+          "procedure",
+          "module"
+        ].includes(node.type)
+    );
+
+  const connectedSymbols = new Set();
+
+  resolvedCallEdges.forEach((edge) => {
+    connectedSymbols.add(edge.source);
+
+    connectedSymbols.add(edge.target);
+  });
+
+  const diagnostics = {
+    rawNodes: rawGraph.nodes.length,
+
+    normalizedNodes: nodes.length,
+
+    rawEdges: rawGraph.edges.length,
+
+    normalizedEdges: edges.length,
+
+    rawCallEdges: rawCallEdges.length,
+
+    totalCallEdges: callEdges.length,
+
+    resolvedCallEdges:
+      resolvedCallEdges.length,
+
+    uncertainCallEdges:
+      uncertainCallEdges.length,
+
+    discardedEdges:
+      discardedEdges.length,
+
+    discardedCallEdges:
+      discardedCallEdges.length,
+
+    executableSymbols:
+      executableSymbols.length,
+
+    connectedSymbols:
+      connectedSymbols.size,
+
+    sourceFiles:
+      Object.keys(sourceFiles).length
+  };
+
+  /* =========================================
+     GRAPH WARNINGS
+  ========================================= */
+
+  const warnings = Array.isArray(
+    rawGraph.warnings
+  )
+    ? [...rawGraph.warnings]
+    : [];
+
+  function addWarning(message) {
+    if (!warnings.includes(message)) {
+      warnings.push(message);
+    }
+  }
+
+  if (discardedEdges.length > 0) {
+    addWarning(
+      `${discardedEdges.length} graph edges were excluded because their endpoints could not be resolved.`
+    );
+  }
+
+  if (uncertainCallEdges.length > 0) {
+    addWarning(
+      `${uncertainCallEdges.length} uncertain call relationships are excluded from execution replay.`
+    );
+  }
+
+  if (
+    executableSymbols.length > 0 &&
+    resolvedCallEdges.length === 0
+  ) {
+    addWarning(
+      "No resolved function calls were detected. Live Replay may be limited to individual symbols."
+    );
+  }
+
+  /* =========================================
+     DEVELOPMENT DEBUG OUTPUT
+  ========================================= */
+
+  if (import.meta.env.DEV) {
+    console.groupCollapsed(
+      `[TraceVerse] Graph diagnostics: ${repository.name}`
+    );
+
+    console.table(diagnostics);
+
+    console.log(
+      "Resolved call relationships:",
+      resolvedCallEdges.slice(0, 20)
+    );
+
+    console.log(
+      "Uncertain call relationships:",
+      uncertainCallEdges.slice(0, 20)
+    );
+
+    console.log(
+      "Discarded relationships:",
+      discardedEdges.slice(0, 20)
+    );
+
+    console.log(
+      "Executable symbols:",
+      executableSymbols.slice(0, 20)
+    );
+
+    console.groupEnd();
+  }
+
+  /* =========================================
+     RETURN UNIFIED GRAPH
+  ========================================= */
 
   return {
     ...rawGraph,
@@ -276,13 +811,16 @@ export function normalizeGraph(rawGraph) {
       rawGraph.repo_id ?? null,
 
     repo_name:
-      rawGraph.repo_name || repository.name,
+      rawGraph.repo_name ||
+      repository.name,
 
     repository,
 
     project: {
       ...rawGraph.project,
+
       name: repository.name,
+
       language: repository.language
     },
 
@@ -300,38 +838,69 @@ export function normalizeGraph(rawGraph) {
 
     stats: rawGraph.stats || {},
 
-    workflows: rawGraph.workflows || [],
+    workflows: Array.isArray(
+      rawGraph.workflows
+    )
+      ? rawGraph.workflows
+      : [],
 
-    unresolved: rawGraph.unresolved || [],
+    unresolved: Array.isArray(
+      rawGraph.unresolved
+    )
+      ? rawGraph.unresolved
+      : [],
 
-    warnings: rawGraph.warnings || []
+    warnings,
+
+    diagnostics,
+
+    discardedEdges
   };
 }
 
-// Extract source files for Monaco Editor
+/* =========================================
+   EXTRACT SOURCE FILES FOR MONACO EDITOR
+========================================= */
 
 export function extractSourceFiles(graph) {
+  if (!graph) {
+    return {};
+  }
+
   const sourceFiles = {
     ...getSourceMapping(graph.files),
-    ...getSourceMapping(graph.sourceFiles)
+
+    ...getSourceMapping(
+      graph.sourceFiles
+    )
   };
 
-  graph.nodes.forEach((node) => {
+  const nodes = Array.isArray(graph.nodes)
+    ? graph.nodes
+    : [];
+
+  nodes.forEach((node) => {
+    const file = normalizePath(
+      node.file
+    );
+
     if (
-      node.file &&
+      file &&
       typeof node.sourceCode === "string" &&
       !Object.prototype.hasOwnProperty.call(
         sourceFiles,
-        node.file
+        file
       )
     ) {
-      // Avoid treating a function snippet as an entire file.
+      // Do not treat individual function
+      // snippets as complete source files.
 
       if (
         node.type === "module" ||
         node.kind === "module"
       ) {
-        sourceFiles[node.file] = node.sourceCode;
+        sourceFiles[file] =
+          node.sourceCode;
       }
     }
   });

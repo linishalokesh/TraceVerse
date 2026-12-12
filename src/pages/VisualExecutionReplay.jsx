@@ -51,6 +51,11 @@ const COLORS = {
   visited: "#b4a0d6"
 };
 
+const EMPTY_GRAPH = {
+  nodes: [],
+  edges: []
+};
+
 /* =========================================
    CALL DEPENDENCIES
 ========================================= */
@@ -68,15 +73,237 @@ function isCallEdge(edge) {
 }
 
 /* =========================================
+   EXECUTION GRAPH NORMALIZATION
+========================================= */
+
+function prepareExecutionGraph(graph) {
+  const nodes = Array.isArray(graph.nodes)
+    ? graph.nodes
+    : [];
+
+  const nodeIds = new Set(
+    nodes.map((node) => node.id)
+  );
+
+  const edges = (
+    Array.isArray(graph.edges)
+      ? graph.edges
+      : []
+  ).filter(
+    (edge) =>
+      isCallEdge(edge) &&
+      nodeIds.has(edge.source) &&
+      nodeIds.has(edge.target)
+  );
+
+  return {
+    ...graph,
+    nodes,
+    edges
+  };
+}
+
+/* =========================================
+   RECOMMENDED ENTRY SYMBOLS
+========================================= */
+
+function getEntryNodes(graph) {
+  const outgoing = new Map();
+  const incoming = new Map();
+
+  graph.edges.forEach((edge) => {
+    outgoing.set(
+      edge.source,
+      (outgoing.get(edge.source) || 0) + 1
+    );
+
+    incoming.set(
+      edge.target,
+      (incoming.get(edge.target) || 0) + 1
+    );
+  });
+
+  function score(node) {
+    let value = 0;
+
+    const calls =
+      outgoing.get(node.id) || 0;
+
+    const callers =
+      incoming.get(node.id) || 0;
+
+    const type =
+      node.type || node.kind;
+
+    if (calls > 0) {
+      value += 100;
+    }
+
+    if (node.tags?.includes("entrypoint")) {
+      value += 50;
+    }
+
+    if (callers === 0) {
+      value += 20;
+    }
+
+    if (
+      ["function", "method", "procedure"]
+        .includes(type)
+    ) {
+      value += 10;
+    }
+
+    if (
+      /^(main|run|start|app|init)$/i.test(
+        node.name || node.label || ""
+      )
+    ) {
+      value += 15;
+    }
+
+    if (
+      (node.label || node.name) === "(anonymous)"
+    ) {
+      value -= 5;
+    }
+
+    return value + Math.min(calls, 30);
+  }
+
+  return graph.nodes
+    .filter((node) => {
+      const type =
+        node.type || node.kind;
+
+      return (
+        !node.nodeType &&
+        Boolean(node.file) &&
+        [
+          "function",
+          "method",
+          "procedure",
+          "module"
+        ].includes(type) &&
+        (
+          !/\.sql$/i.test(node.file) ||
+          type === "procedure"
+        )
+      );
+    })
+    .sort((a, b) => score(b) - score(a));
+}
+
+/* =========================================
+   BUILD ADJACENCY MAP
+========================================= */
+
+function buildAdjacency(graph) {
+  const adjacency = new Map();
+
+  graph.edges.forEach((edge) => {
+    if (!adjacency.has(edge.source)) {
+      adjacency.set(edge.source, []);
+    }
+
+    adjacency
+      .get(edge.source)
+      .push(edge.target);
+  });
+
+  return adjacency;
+}
+
+/* =========================================
+   REACHABLE SYMBOLS
+========================================= */
+
+function getReachableNodes(graph, startId) {
+  if (!startId) return [];
+
+  const adjacency = buildAdjacency(graph);
+
+  const visited = new Set([startId]);
+
+  const queue = [startId];
+
+  let index = 0;
+
+  while (index < queue.length) {
+    const current = queue[index++];
+
+    const neighbours =
+      adjacency.get(current) || [];
+
+    neighbours.forEach((target) => {
+      if (!visited.has(target)) {
+        visited.add(target);
+        queue.push(target);
+      }
+    });
+  }
+
+  return graph.nodes.filter(
+    (node) => visited.has(node.id)
+  );
+}
+
+/* =========================================
+   DEPENDENCY HIERARCHY
+========================================= */
+
+function getNodeDepths(graph, startId) {
+  const adjacency = buildAdjacency(graph);
+
+  const depths = new Map();
+
+  if (!startId) return depths;
+
+  const queue = [startId];
+
+  depths.set(startId, 0);
+
+  let index = 0;
+
+  while (index < queue.length) {
+    const current = queue[index++];
+
+    const depth =
+      depths.get(current) || 0;
+
+    const targets =
+      adjacency.get(current) || [];
+
+    targets.forEach((target) => {
+      if (!depths.has(target)) {
+        depths.set(target, depth + 1);
+        queue.push(target);
+      }
+    });
+  }
+
+  return depths;
+}
+
+/* =========================================
    CUSTOM EXECUTION NODE
 ========================================= */
 
 function ExecutionNode({ data }) {
+  const status =
+    data.status || "pending";
+
+  const label =
+    data.label ||
+    data.name ||
+    data.id;
+
   return (
     <div
-      className={`replay-node replay-node-${data.status}`}
+      className={`replay-node replay-node-${status}`}
       style={{
-        "--replay-node-color": COLORS[data.status]
+        "--replay-node-color":
+          COLORS[status] || COLORS.pending
       }}
     >
       <Handle
@@ -86,19 +313,35 @@ function ExecutionNode({ data }) {
 
       <div className="replay-node-header">
         <FileCode size={16} />
-        <span>{data.folder}</span>
+
+        <span>
+          {data.folder || "ROOT"}
+        </span>
       </div>
 
-      <strong>{data.label}</strong>
+      <strong title={label}>
+        {label}
+      </strong>
 
       <div className="replay-node-info">
-        <span>{data.loc} LOC</span>
-        <span>CX {data.complexity}</span>
+        <span>
+          {data.loc ?? data.metrics?.loc ?? 0} LOC
+        </span>
+
+        <span>
+          CX{" "}
+          {
+            data.complexity ??
+            data.metrics?.complexity ??
+            0
+          }
+        </span>
       </div>
 
       <div className="replay-node-status">
         <i />
-        {data.status.toUpperCase()}
+
+        {status.toUpperCase()}
       </div>
 
       <Handle
@@ -117,33 +360,82 @@ const nodeTypes = {
    GENERATE GRAPH NODES
 ========================================= */
 
-function createNodes(graph, executionState) {
-  return graph.nodes.map((node, index) => {
+function createNodes(
+  graph,
+  executionState,
+  startId
+) {
+  const depths =
+    getNodeDepths(graph, startId);
+
+  const levelCounts = new Map();
+
+  const levelPositions = new Map();
+
+  graph.nodes.forEach((node) => {
+    const depth =
+      depths.get(node.id) ?? 0;
+
+    levelCounts.set(
+      depth,
+      (levelCounts.get(depth) || 0) + 1
+    );
+  });
+
+  return graph.nodes.map((node) => {
+    const depth =
+      depths.get(node.id) ?? 0;
+
+    const position =
+      levelPositions.get(depth) || 0;
+
+    levelPositions.set(
+      depth,
+      position + 1
+    );
+
+    const count =
+      levelCounts.get(depth) || 1;
+
     let status = "pending";
 
-    if (executionState.visitedNodes.has(node.id)) {
+    if (
+      executionState.visitedNodes.has(node.id)
+    ) {
       status = "visited";
     }
 
-    if (executionState.completedNodes.has(node.id)) {
+    if (
+      executionState.completedNodes.has(node.id)
+    ) {
       status = "completed";
     }
 
-    if (executionState.activeNode === node.id) {
+    if (
+      executionState.activeNode === node.id
+    ) {
       status = "active";
     }
 
-    if (executionState.failedNodes.has(node.id)) {
+    if (
+      executionState.failedNodes.has(node.id)
+    ) {
       status = "failed";
     }
 
     return {
       id: node.id,
+
       type: "executionNode",
 
       position: {
-        x: (index % 3) * 280,
-        y: Math.floor(index / 3) * 185
+        x: depth * 340,
+
+        y:
+          (
+            position -
+            (count - 1) / 2
+          ) * 190
       },
 
       data: {
@@ -160,31 +452,52 @@ function createNodes(graph, executionState) {
    GENERATE GRAPH CONNECTIONS
 ========================================= */
 
-function createEdges(graph, executionState) {
+function createEdges(
+  graph,
+  executionState
+) {
   return graph.edges.map((edge) => {
     const active =
       executionState.activeEdge === edge.id;
 
     const traversed =
-      executionState.traversedEdges.has(edge.id);
+      executionState.traversedEdges.has(
+        edge.id
+      );
 
-    const color = active
-      ? COLORS.active
-      : traversed
-        ? COLORS.completed
-        : "#52525b";
+    const failed =
+      traversed &&
+      executionState.failedNodes.has(
+        edge.target
+      );
+
+    const color = failed
+      ? COLORS.failed
+      : active
+        ? COLORS.active
+        : traversed
+          ? COLORS.completed
+          : "#52525b";
 
     return {
       id: edge.id,
+
       source: edge.source,
+
       target: edge.target,
+
       type: "smoothstep",
+
       animated: active,
 
       style: {
         stroke: color,
-        strokeWidth: active ? 3 : 1.5,
-        opacity: traversed || active ? 1 : 0.45
+
+        strokeWidth:
+          active || failed ? 3 : 1.5,
+
+        opacity:
+          traversed || active ? 1 : 0.65
       },
 
       markerEnd: {
@@ -196,57 +509,16 @@ function createEdges(graph, executionState) {
 }
 
 /* =========================================
-   REACHABLE SYMBOLS
-========================================= */
-
-function getReachableNodes(graph, startId) {
-  const visited = new Set();
-  const adjacency = new Map();
-
-  graph.edges.forEach((edge) => {
-    if (!adjacency.has(edge.source)) {
-      adjacency.set(edge.source, []);
-    }
-
-    adjacency.get(edge.source).push(edge.target);
-  });
-
-  const queue = startId ? [startId] : [];
-
-  let index = 0;
-
-  while (index < queue.length) {
-    const current = queue[index++];
-
-    if (visited.has(current)) {
-      continue;
-    }
-
-    visited.add(current);
-
-    const neighbours =
-      adjacency.get(current) || [];
-
-    neighbours.forEach((target) => {
-      if (!visited.has(target)) {
-        queue.push(target);
-      }
-    });
-  }
-
-  return graph.nodes.filter(
-    (node) => visited.has(node.id)
-  );
-}
-
-/* =========================================
    MAIN COMPONENT
 ========================================= */
 
 export default function VisualExecutionReplay({
-  graph
+  graph = EMPTY_GRAPH
 }) {
   const { navigateToLocation } = useGraph();
+
+  const repositoryGraph =
+    graph || EMPTY_GRAPH;
 
   /* FULL WINDOW VIEW */
 
@@ -254,7 +526,9 @@ export default function VisualExecutionReplay({
     useState(false);
 
   function toggleFullscreen() {
-    setIsFullscreen((previous) => !previous);
+    setIsFullscreen(
+      (previous) => !previous
+    );
   }
 
   useEffect(() => {
@@ -282,38 +556,19 @@ export default function VisualExecutionReplay({
   /* RESOLVED EXECUTION GRAPH */
 
   const executionGraph = useMemo(
-    () => ({
-      ...graph,
-      edges: graph.edges.filter(isCallEdge)
-    }),
-    [graph]
+    () =>
+      prepareExecutionGraph(
+        repositoryGraph
+      ),
+    [repositoryGraph]
   );
 
   /* AVAILABLE ENTRY POINTS */
 
-  const entryNodes = useMemo(() => {
-    return graph.nodes
-      .filter(
-        (node) =>
-          !node.nodeType &&
-          node.file &&
-          [
-            "function",
-            "method",
-            "procedure",
-            "module"
-          ].includes(node.type || node.kind)
-      )
-      .sort((a, b) => {
-        const aEntry =
-          a.tags?.includes("entrypoint") ? 1 : 0;
-
-        const bEntry =
-          b.tags?.includes("entrypoint") ? 1 : 0;
-
-        return bEntry - aEntry;
-      });
-  }, [graph]);
+  const entryNodes = useMemo(
+    () => getEntryNodes(executionGraph),
+    [executionGraph]
+  );
 
   /* EXECUTION STATE */
 
@@ -339,16 +594,28 @@ export default function VisualExecutionReplay({
   const [inspectedId, setInspectedId] =
     useState(null);
 
+  const [executionError, setExecutionError] =
+    useState("");
+
   /* RESET WHEN REPOSITORY CHANGES */
 
   useEffect(() => {
-    setStartId(entryNodes[0]?.id || "");
+    setStartId(
+      entryNodes[0]?.id || ""
+    );
+
     setScenario("success");
+
     setEvents([]);
+
     setCurrentStep(-1);
+
     setIsPlaying(false);
+
     setInspectedId(null);
-  }, [graph, entryNodes]);
+
+    setExecutionError("");
+  }, [executionGraph, entryNodes]);
 
   /* REACHABLE FAILURE SCENARIOS */
 
@@ -361,11 +628,60 @@ export default function VisualExecutionReplay({
     [executionGraph, startId]
   );
 
+  /* DISPLAY ONLY REACHABLE SYMBOLS */
+
+  const replayGraph = useMemo(() => {
+    const reachableIds = new Set(
+      reachableNodes.map(
+        (node) => node.id
+      )
+    );
+
+    return {
+      ...executionGraph,
+
+      nodes: reachableNodes,
+
+      edges: executionGraph.edges.filter(
+        (edge) =>
+          reachableIds.has(edge.source) &&
+          reachableIds.has(edge.target)
+      )
+    };
+  }, [executionGraph, reachableNodes]);
+
+  /* REPOSITORY DIAGNOSTICS */
+
+  const hasDependencies =
+    replayGraph.edges.some(
+      (edge) => edge.source === startId
+    );
+
+  const totalRepositoryCalls =
+    executionGraph.edges.length;
+
+  const reachableCalls =
+    replayGraph.edges.length;
+
+  const outgoingCallCounts = useMemo(() => {
+    const counts = new Map();
+
+    executionGraph.edges.forEach((edge) => {
+      counts.set(
+        edge.source,
+        (counts.get(edge.source) || 0) + 1
+      );
+    });
+
+    return counts;
+  }, [executionGraph]);
+
   const validScenario =
     scenario === "success" ||
     scenario === "failure" ||
     reachableNodes.some(
-      (node) => scenario === "fail:" + node.id
+      (node) =>
+        scenario === "fail:" + node.id
     );
 
   /* EXECUTION STATE CALCULATION */
@@ -394,35 +710,45 @@ export default function VisualExecutionReplay({
   const nodes = useMemo(
     () =>
       createNodes(
-        executionGraph,
-        executionState
+        replayGraph,
+        executionState,
+        startId
       ),
-    [executionGraph, executionState]
+    [
+      replayGraph,
+      executionState,
+      startId
+    ]
   );
 
   const edges = useMemo(
     () =>
       createEdges(
-        executionGraph,
+        replayGraph,
         executionState
       ),
-    [executionGraph, executionState]
+    [replayGraph, executionState]
   );
 
   const currentEvent =
     executionState.currentEvent;
 
-  const inspectedNode = graph.nodes.find(
-    (node) =>
-      node.id === (
-        inspectedId ||
-        executionState.activeNode
-      )
-  );
+  const inspectedNode =
+    executionGraph.nodes.find(
+      (node) =>
+        node.id === (
+          inspectedId ||
+          executionState.activeNode ||
+          currentEvent?.nodeId
+        )
+    );
 
   const progress = events.length
     ? Math.round(
-        ((currentStep + 1) / events.length) * 100
+        (
+          (currentStep + 1) /
+          events.length
+        ) * 100
       )
     : 0;
 
@@ -430,9 +756,10 @@ export default function VisualExecutionReplay({
     events.length > 0 &&
     currentStep === events.length - 1;
 
-  const validEntry = entryNodes.some(
-    (node) => node.id === startId
-  );
+  const validEntry =
+    entryNodes.some(
+      (node) => node.id === startId
+    );
 
   /* AUTOMATIC PLAYBACK */
 
@@ -441,17 +768,27 @@ export default function VisualExecutionReplay({
       return;
     }
 
-    if (currentStep >= events.length - 1) {
+    if (
+      currentStep >= events.length - 1
+    ) {
+      setIsPlaying(false);
       return;
     }
 
     const timer = setTimeout(() => {
-      if (currentStep + 1 >= events.length - 1) {
+      if (
+        currentStep + 1 >=
+        events.length - 1
+      ) {
         setIsPlaying(false);
       }
 
       setCurrentStep(
-        (step) => step + 1
+        (step) =>
+          Math.min(
+            step + 1,
+            events.length - 1
+          )
       );
     }, 650 / speed);
 
@@ -470,23 +807,58 @@ export default function VisualExecutionReplay({
       return;
     }
 
-    const trace = generateExecutionTrace(
-      executionGraph,
-      startId,
-      scenario
-    );
+    setExecutionError("");
 
-    setEvents(trace);
+    setIsPlaying(false);
 
-    setCurrentStep(
-      trace.length ? 0 : -1
-    );
+    try {
+      const trace = generateExecutionTrace(
+        replayGraph,
+        startId,
+        scenario
+      );
 
-    setInspectedId(null);
+      if (
+        !Array.isArray(trace) ||
+        trace.length === 0
+      ) {
+        setEvents([]);
 
-    setIsPlaying(
-      trace.length > 1
-    );
+        setCurrentStep(-1);
+
+        setExecutionError(
+          "No execution events could be generated for this symbol."
+        );
+
+        return;
+      }
+
+      setEvents(trace);
+
+      setCurrentStep(0);
+
+      setInspectedId(null);
+
+      setIsPlaying(
+        trace.length > 1
+      );
+    } catch (error) {
+      console.error(
+        "Execution simulation failed:",
+        error
+      );
+
+      setEvents([]);
+
+      setCurrentStep(-1);
+
+      setIsPlaying(false);
+
+      setExecutionError(
+        error?.message ||
+        "Unable to generate execution trace."
+      );
+    }
   }
 
   /* PLAY AND PAUSE */
@@ -499,7 +871,11 @@ export default function VisualExecutionReplay({
 
     if (finished) {
       setCurrentStep(0);
-      setIsPlaying(events.length > 1);
+
+      setIsPlaying(
+        events.length > 1
+      );
+
       return;
     }
 
@@ -512,9 +888,14 @@ export default function VisualExecutionReplay({
 
   function resetExecution() {
     setIsPlaying(false);
+
     setEvents([]);
+
     setCurrentStep(-1);
+
     setInspectedId(null);
+
+    setExecutionError("");
   }
 
   /* NEXT EVENT */
@@ -542,6 +923,24 @@ export default function VisualExecutionReplay({
     setCurrentStep((step) =>
       Math.max(step - 1, 0)
     );
+  }
+
+  /* CHANGE ENTRY SYMBOL */
+
+  function changeEntrySymbol(event) {
+    setStartId(event.target.value);
+
+    setScenario("success");
+
+    resetExecution();
+  }
+
+  /* CHANGE EXECUTION SCENARIO */
+
+  function changeScenario(event) {
+    setScenario(event.target.value);
+
+    resetExecution();
   }
 
   /* OPEN ACTUAL SOURCE CODE */
@@ -572,7 +971,9 @@ export default function VisualExecutionReplay({
   return (
     <div
       className={`replay-page ${
-        isFullscreen ? "replay-fullscreen" : ""
+        isFullscreen
+          ? "replay-fullscreen"
+          : ""
       }`}
     >
 
@@ -586,7 +987,9 @@ export default function VisualExecutionReplay({
             TRACEVERSE / EXECUTION INTELLIGENCE
           </span>
 
-          <h1>Live Execution Replay</h1>
+          <h1>
+            Live Execution Replay
+          </h1>
 
           <p>
             Visualize simulated execution paths,
@@ -602,7 +1005,7 @@ export default function VisualExecutionReplay({
 
             <i />
 
-            {graph.repository?.isMock
+            {repositoryGraph.repository?.isMock
               ? "SAMPLE SIMULATION"
               : "REPOSITORY SIMULATION"}
 
@@ -642,7 +1045,9 @@ export default function VisualExecutionReplay({
 
           <Activity size={20} />
 
-          <span>EXECUTION EVENTS</span>
+          <span>
+            EXECUTION EVENTS
+          </span>
 
           <strong>
             {metrics.totalEvents}
@@ -654,7 +1059,9 @@ export default function VisualExecutionReplay({
 
           <FileCode size={20} />
 
-          <span>SYMBOLS EXPLORED</span>
+          <span>
+            SYMBOLS EXPLORED
+          </span>
 
           <strong>
             {metrics.modulesExecuted}
@@ -666,7 +1073,9 @@ export default function VisualExecutionReplay({
 
           <GitBranch size={20} />
 
-          <span>DEPENDENCY CALLS</span>
+          <span>
+            DEPENDENCY CALLS
+          </span>
 
           <strong>
             {metrics.functionCalls}
@@ -678,7 +1087,9 @@ export default function VisualExecutionReplay({
 
           <AlertTriangle size={20} />
 
-          <span>ERROR EVENTS</span>
+          <span>
+            ERROR EVENTS
+          </span>
 
           <strong
             style={{
@@ -700,40 +1111,55 @@ export default function VisualExecutionReplay({
 
         <div className="replay-field">
 
-          <label>ENTRY SYMBOL</label>
+          <label>
+            ENTRY SYMBOL
+          </label>
 
           <select
             value={startId}
             disabled={!entryNodes.length}
-            onChange={(event) => {
-              setStartId(event.target.value);
-              setScenario("success");
-              resetExecution();
-            }}
+            onChange={changeEntrySymbol}
           >
 
             {!entryNodes.length && (
               <option value="">
-                No entry points available
+                No executable symbols available
               </option>
             )}
 
-            {entryNodes.map((node) => (
+            {entryNodes.map((node, index) => {
+              const calls =
+                outgoingCallCounts.get(
+                  node.id
+                ) || 0;
 
-              <option
-                key={node.id}
-                value={node.id}
-              >
+              return (
+                <option
+                  key={node.id}
+                  value={node.id}
+                >
 
-                {node.label} — {node.file}
+                  {node.label ||
+                    node.name ||
+                    node.id}
 
-                {node.tags?.includes("entrypoint")
-                  ? " (Entry point)"
-                  : ""}
+                  {" — "}
 
-              </option>
+                  {node.file}
 
-            ))}
+                  {` (${calls} calls)`}
+
+                  {index === 0 && calls > 0
+                    ? " — Recommended"
+                    : ""}
+
+                  {node.tags?.includes("entrypoint")
+                    ? " [Entry point]"
+                    : ""}
+
+                </option>
+              );
+            })}
 
           </select>
 
@@ -741,15 +1167,14 @@ export default function VisualExecutionReplay({
 
         <div className="replay-field">
 
-          <label>EXECUTION SCENARIO</label>
+          <label>
+            EXECUTION SCENARIO
+          </label>
 
           <select
             value={scenario}
             disabled={!validEntry}
-            onChange={(event) => {
-              setScenario(event.target.value);
-              resetExecution();
-            }}
+            onChange={changeScenario}
           >
 
             <option value="success">
@@ -767,9 +1192,19 @@ export default function VisualExecutionReplay({
                 value={"fail:" + node.id}
               >
 
-                Fail at {node.label || node.name}
+                Fail at{" "}
+
+                {node.label ||
+                  node.name ||
+                  node.id}
+
                 {" · "}
-                {node.file}:{node.start_line}
+
+                {node.file || "External symbol"}
+
+                {node.start_line
+                  ? `:${node.start_line}`
+                  : ""}
 
               </option>
 
@@ -780,6 +1215,7 @@ export default function VisualExecutionReplay({
         </div>
 
         <button
+          type="button"
           className="replay-primary-button"
           onClick={startExecution}
           disabled={
@@ -793,6 +1229,223 @@ export default function VisualExecutionReplay({
           Start Execution
 
         </button>
+
+      </section>
+
+      {/* REPOSITORY EXECUTION ANALYSIS */}
+
+      <section
+        style={{
+          padding: "14px 16px",
+
+          marginBottom: "14px",
+
+          background: "var(--surface)",
+
+          border: "1px solid var(--line)",
+
+          borderRadius: "6px",
+
+          fontSize: "12px",
+
+          color: "var(--muted)"
+        }}
+      >
+
+        <div
+          style={{
+            display: "flex",
+
+            alignItems: "center",
+
+            gap: "8px",
+
+            color: "var(--accent)",
+
+            fontFamily: "var(--mono)"
+          }}
+        >
+
+          <Activity size={15} />
+
+          REPOSITORY EXECUTION ANALYSIS
+
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+
+            flexWrap: "wrap",
+
+            gap: "20px",
+
+            marginTop: "12px"
+          }}
+        >
+
+          <span>
+            Repository symbols:{" "}
+
+            <strong
+              style={{
+                color: "var(--ink)"
+              }}
+            >
+              {executionGraph.nodes.length}
+            </strong>
+          </span>
+
+          <span>
+            Reachable symbols:{" "}
+
+            <strong
+              style={{
+                color: "var(--ink)"
+              }}
+            >
+              {reachableNodes.length}
+            </strong>
+          </span>
+
+          <span>
+            Reachable calls:{" "}
+
+            <strong
+              style={{
+                color: reachableCalls
+                  ? COLORS.completed
+                  : "var(--muted)"
+              }}
+            >
+              {reachableCalls}
+            </strong>
+          </span>
+
+          <span>
+            Repository calls:{" "}
+
+            <strong
+              style={{
+                color: totalRepositoryCalls
+                  ? COLORS.completed
+                  : COLORS.failed
+              }}
+            >
+              {totalRepositoryCalls}
+            </strong>
+          </span>
+
+        </div>
+
+        {/* NO ENTRY SYMBOL */}
+
+        {!entryNodes.length && (
+
+          <p
+            style={{
+              color: "#fbbf24",
+
+              marginTop: "12px",
+
+              marginBottom: 0
+            }}
+          >
+            No supported executable entry symbols
+            were detected in this repository.
+          </p>
+
+        )}
+
+        {/* ISOLATED ENTRY SYMBOL */}
+
+        {!hasDependencies &&
+          startId &&
+          totalRepositoryCalls > 0 && (
+
+          <div
+            style={{
+              display: "flex",
+
+              alignItems: "flex-start",
+
+              gap: "8px",
+
+              color: "#fbbf24",
+
+              marginTop: "12px"
+            }}
+          >
+
+            <AlertTriangle size={16} />
+
+            <span>
+              This entry symbol has no resolved
+              outgoing calls. Select another
+              entry symbol to explore a connected
+              execution path.
+            </span>
+
+          </div>
+
+        )}
+
+        {/* NO REPOSITORY CALLS */}
+
+        {totalRepositoryCalls === 0 && (
+
+          <div
+            style={{
+              display: "flex",
+
+              alignItems: "flex-start",
+
+              gap: "8px",
+
+              color: "#f87171",
+
+              marginTop: "12px"
+            }}
+          >
+
+            <AlertTriangle size={16} />
+
+            <span>
+              No resolved function calls were
+              detected in this repository.
+              Execution is limited by the
+              available parser output.
+            </span>
+
+          </div>
+
+        )}
+
+        {/* EXECUTION ERROR */}
+
+        {executionError && (
+
+          <div
+            style={{
+              display: "flex",
+
+              alignItems: "center",
+
+              gap: "8px",
+
+              color: COLORS.failed,
+
+              marginTop: "12px"
+            }}
+          >
+
+            <AlertTriangle size={16} />
+
+            {executionError}
+
+          </div>
+
+        )}
 
       </section>
 
@@ -836,45 +1489,81 @@ export default function VisualExecutionReplay({
 
           <div className="replay-graph">
 
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={nodeTypes}
-              colorMode="dark"
-              fitView
-              fitViewOptions={{
-                padding: 0.25
-              }}
-              minZoom={0.15}
-              maxZoom={2}
-              nodesConnectable={false}
-              onNodeClick={(_, node) =>
-                setInspectedId(node.id)
-              }
-              proOptions={{
-                hideAttribution: true
-              }}
-            >
+            {nodes.length > 0 ? (
 
-              <Background
-                color="#35353b"
-                gap={22}
-                size={1}
-              />
-
-              <Controls />
-
-              <MiniMap
-                nodeColor={(node) =>
-                  COLORS[node.data.status] ||
-                  COLORS.pending
+              <ReactFlow
+                key={startId}
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                colorMode="dark"
+                fitView
+                fitViewOptions={{
+                  padding: 0.25
+                }}
+                minZoom={0.05}
+                maxZoom={2}
+                nodesDraggable={false}
+                nodesConnectable={false}
+                onNodeClick={(_, node) =>
+                  setInspectedId(node.id)
                 }
-                maskColor="rgba(0, 0, 0, 0.5)"
-                pannable
-                zoomable
-              />
+                proOptions={{
+                  hideAttribution: true
+                }}
+              >
 
-            </ReactFlow>
+                <Background
+                  color="#35353b"
+                  gap={22}
+                  size={1}
+                />
+
+                <Controls />
+
+                <MiniMap
+                  nodeColor={(node) =>
+                    COLORS[node.data.status] ||
+                    COLORS.pending
+                  }
+                  maskColor="rgba(0, 0, 0, 0.5)"
+                  pannable
+                  zoomable
+                />
+
+              </ReactFlow>
+
+            ) : (
+
+              <div
+                className="replay-empty"
+                style={{
+                  height: "100%",
+
+                  display: "flex",
+
+                  flexDirection: "column",
+
+                  alignItems: "center",
+
+                  justifyContent: "center"
+                }}
+              >
+
+                <GitBranch size={40} />
+
+                <h3>
+                  No execution graph available
+                </h3>
+
+                <p>
+                  Import a supported repository
+                  and select an executable symbol.
+                </p>
+
+              </div>
+
+            )}
 
           </div>
 
@@ -918,7 +1607,9 @@ export default function VisualExecutionReplay({
 
               <div className="replay-event-card">
 
-                <span>CURRENT EVENT</span>
+                <span>
+                  CURRENT EVENT
+                </span>
 
                 <h3>
                   {currentEvent.type.toUpperCase()}
@@ -931,7 +1622,9 @@ export default function VisualExecutionReplay({
                 <small>
 
                   Event {currentStep + 1}
+
                   {" of "}
+
                   {events.length}
 
                 </small>
@@ -940,7 +1633,9 @@ export default function VisualExecutionReplay({
 
               <div className="replay-detail">
 
-                <span>Call depth</span>
+                <span>
+                  Call depth
+                </span>
 
                 <strong>
                   {currentEvent.depth || 0}
@@ -950,7 +1645,9 @@ export default function VisualExecutionReplay({
 
               <div className="replay-detail">
 
-                <span>Maximum depth</span>
+                <span>
+                  Maximum depth
+                </span>
 
                 <strong>
                   {metrics.maxDepth}
@@ -960,7 +1657,9 @@ export default function VisualExecutionReplay({
 
               <div className="replay-detail">
 
-                <span>Control-flow events</span>
+                <span>
+                  Control-flow events
+                </span>
 
                 <strong>
                   {metrics.conditions}
@@ -970,7 +1669,9 @@ export default function VisualExecutionReplay({
 
               <div className="replay-detail">
 
-                <span>Source line</span>
+                <span>
+                  Source line
+                </span>
 
                 <strong>
                   {currentEvent.line || "—"}
@@ -1018,11 +1719,14 @@ export default function VisualExecutionReplay({
 
               <Activity size={42} />
 
-              <h3>Ready to execute</h3>
+              <h3>
+                Ready to execute
+              </h3>
 
               <p>
-                Select an entry symbol and scenario
-                to begin the execution simulation.
+                Select an entry symbol and
+                scenario to begin the execution
+                simulation.
               </p>
 
             </div>
@@ -1040,7 +1744,9 @@ export default function VisualExecutionReplay({
               </span>
 
               <h3>
-                {inspectedNode.label}
+                {inspectedNode.label ||
+                  inspectedNode.name ||
+                  inspectedNode.id}
               </h3>
 
               <code>
@@ -1049,46 +1755,83 @@ export default function VisualExecutionReplay({
               </code>
 
               <p>
-                {inspectedNode.description}
+                {inspectedNode.description ||
+                  inspectedNode.docstring ||
+                  inspectedNode.signature ||
+                  ""}
               </p>
 
               <div className="replay-detail">
 
-                <span>Symbol type</span>
+                <span>
+                  Symbol type
+                </span>
 
                 <strong>
                   {inspectedNode.type ||
-                    inspectedNode.kind}
+                    inspectedNode.kind ||
+                    "Unknown"}
                 </strong>
 
               </div>
 
               <div className="replay-detail">
 
-                <span>Lines of code</span>
+                <span>
+                  Lines of code
+                </span>
 
                 <strong>
-                  {inspectedNode.loc}
+                  {
+                    inspectedNode.loc ??
+                    inspectedNode.metrics?.loc ??
+                    0
+                  }
                 </strong>
 
               </div>
 
               <div className="replay-detail">
 
-                <span>Complexity</span>
+                <span>
+                  Complexity
+                </span>
 
                 <strong>
-                  {inspectedNode.complexity}
+                  {
+                    inspectedNode.complexity ??
+                    inspectedNode.metrics?.complexity ??
+                    0
+                  }
                 </strong>
 
               </div>
 
               <div className="replay-detail">
 
-                <span>Start line</span>
+                <span>
+                  Start line
+                </span>
 
                 <strong>
-                  {inspectedNode.start_line || "—"}
+                  {inspectedNode.start_line ||
+                    "—"}
+                </strong>
+
+              </div>
+
+              <div className="replay-detail">
+
+                <span>
+                  Outgoing calls
+                </span>
+
+                <strong>
+                  {
+                    outgoingCallCounts.get(
+                      inspectedNode.id
+                    ) || 0
+                  }
                 </strong>
 
               </div>
@@ -1096,6 +1839,7 @@ export default function VisualExecutionReplay({
               {inspectedId && (
 
                 <button
+                  type="button"
                   className="replay-button"
                   onClick={() =>
                     setInspectedId(null)
@@ -1109,6 +1853,7 @@ export default function VisualExecutionReplay({
               )}
 
               <button
+                type="button"
                 className="replay-button"
                 disabled={!inspectedNode.file}
                 onClick={() =>
@@ -1145,7 +1890,9 @@ export default function VisualExecutionReplay({
               TIME TRAVEL DEBUGGER
             </span>
 
-            <h2>Execution Timeline</h2>
+            <h2>
+              Execution Timeline
+            </h2>
 
           </div>
 
@@ -1169,8 +1916,15 @@ export default function VisualExecutionReplay({
           className="replay-slider"
           type="range"
           min="0"
-          max={Math.max(events.length - 1, 0)}
-          value={Math.max(currentStep, 0)}
+          max={
+            Math.max(
+              events.length - 1,
+              0
+            )
+          }
+          value={
+            Math.max(currentStep, 0)
+          }
           disabled={!events.length}
           aria-label="Execution timeline"
           onChange={(event) => {
@@ -1189,6 +1943,7 @@ export default function VisualExecutionReplay({
           {/* PREVIOUS EVENT */}
 
           <button
+            type="button"
             className="replay-button"
             onClick={stepBackward}
             disabled={currentStep <= 0}
@@ -1203,14 +1958,19 @@ export default function VisualExecutionReplay({
           {/* PLAY / PAUSE */}
 
           <button
+            type="button"
             className="replay-play-button"
             onClick={togglePlayback}
             disabled={
               (!validEntry || !validScenario) &&
               !events.length
             }
-            title={isPlaying ? "Pause" : "Play"}
-            aria-label={isPlaying ? "Pause" : "Play"}
+            title={
+              isPlaying ? "Pause" : "Play"
+            }
+            aria-label={
+              isPlaying ? "Pause" : "Play"
+            }
           >
 
             {isPlaying
@@ -1222,9 +1982,12 @@ export default function VisualExecutionReplay({
           {/* NEXT EVENT */}
 
           <button
+            type="button"
             className="replay-button"
             onClick={stepForward}
-            disabled={!events.length || finished}
+            disabled={
+              !events.length || finished
+            }
             title="Next event"
             aria-label="Next event"
           >
@@ -1236,6 +1999,7 @@ export default function VisualExecutionReplay({
           {/* RESET */}
 
           <button
+            type="button"
             className="replay-button"
             onClick={resetExecution}
             title="Reset execution"
@@ -1268,6 +2032,10 @@ export default function VisualExecutionReplay({
 
             <option value={2}>
               2x
+            </option>
+
+            <option value={3}>
+              3x
             </option>
 
             <option value={4}>
@@ -1309,6 +2077,7 @@ export default function VisualExecutionReplay({
           <span>
 
             {executionState.visibleEvents.length}
+
             {" EVENTS"}
 
           </span>
@@ -1331,8 +2100,10 @@ export default function VisualExecutionReplay({
             (event, index) => (
 
               <div
-                key={event.id}
+                key={event.id || index}
                 className={`replay-log replay-log-${event.type}`}
+                role="button"
+                tabIndex={0}
                 onClick={() => {
 
                   setIsPlaying(false);
@@ -1340,11 +2111,25 @@ export default function VisualExecutionReplay({
                   setCurrentStep(index);
 
                 }}
+                onKeyDown={(keyboardEvent) => {
+                  if (
+                    keyboardEvent.key === "Enter" ||
+                    keyboardEvent.key === " "
+                  ) {
+                    keyboardEvent.preventDefault();
+
+                    setIsPlaying(false);
+
+                    setCurrentStep(index);
+                  }
+                }}
               >
 
                 <span className="replay-log-index">
 
-                  [{String(index + 1).padStart(3, "0")}]
+                  [
+                  {String(index + 1).padStart(3, "0")}
+                  ]
 
                 </span>
 
@@ -1357,7 +2142,12 @@ export default function VisualExecutionReplay({
                 <span
                   style={{
                     paddingLeft:
-                      `${(event.depth || 0) * 12}px`
+                      `${
+                        Math.min(
+                          event.depth || 0,
+                          12
+                        ) * 12
+                      }px`
                   }}
                 >
 
@@ -1384,13 +2174,13 @@ export default function VisualExecutionReplay({
 
         <section
           className={`replay-result ${
-            currentEvent?.success
+            currentEvent?.success === true
               ? "replay-result-success"
               : "replay-result-error"
           }`}
         >
 
-          {currentEvent?.success
+          {currentEvent?.success === true
             ? <CheckCircle size={28} />
             : <AlertTriangle size={28} />}
 
@@ -1398,7 +2188,7 @@ export default function VisualExecutionReplay({
 
             <h3>
 
-              {currentEvent?.success
+              {currentEvent?.success === true
                 ? "Simulation Completed Successfully"
                 : "Simulated Execution Terminated"}
 
@@ -1407,6 +2197,37 @@ export default function VisualExecutionReplay({
             <p>
               {currentEvent?.message}
             </p>
+
+            <p>
+
+              {metrics.modulesExecuted} symbols explored
+
+              {" · "}
+
+              {metrics.functionCalls} dependency calls
+
+              {" · "}
+
+              {metrics.errors} errors
+
+            </p>
+
+            {metrics.functionCalls === 0 &&
+              currentEvent?.success === true && (
+
+              <p
+                style={{
+                  color: "#fbbf24"
+                }}
+              >
+
+                The selected symbol was explored,
+                but no dependency calls were
+                traversed.
+
+              </p>
+
+            )}
 
           </div>
 
