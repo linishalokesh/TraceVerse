@@ -1,0 +1,34 @@
+import { it, expect } from "vitest";
+import { sampleGraph as g } from "../src/data/sampleGraph";
+import {
+  generateArchitectureSvg,
+  generateInteractiveHtml,
+  generateReportContent,
+} from "../src/utils/exportEngine";
+it("escapes labels and includes every symbol", () => {
+  const svg = generateArchitectureSvg({
+    ...g,
+    nodes: [...g.nodes, { ...g.nodes[0], label: "<script>&" }],
+  });
+  expect(svg).toContain("&lt;script&gt;&amp;");
+  for (const n of g.nodes) expect(svg).toContain(n.label);
+});
+it("protects embedded script boundaries", () =>
+  expect(
+    generateInteractiveHtml({ ...g, files: { a: "</script><img>" } }),
+  ).not.toContain("</script><img>"));
+it.each(["MD", "TXT", "JSON"])("exports real counts for %s", (format) =>
+  expect(generateReportContent({ graphData: g, issues: [], format })).toContain(
+    String(g.nodes.length),
+  ),
+);
+
+it("routes same-file calls around the right edge", () => {
+  const nodes = g.nodes.slice(0, 2).map((n) => ({ ...n, file: "one.py" }));
+  const svg = generateArchitectureSvg({
+    ...g,
+    nodes,
+    edges: [{ source: nodes[0].id, target: nodes[1].id }],
+  });
+  expect(svg).toContain("M195 86 C230 86 230 171 195 171");
+});

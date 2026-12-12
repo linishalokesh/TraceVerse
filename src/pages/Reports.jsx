@@ -1,16 +1,21 @@
-
-import { useState } from "react";
+import { useGraph } from "../context/GraphContext";
+import { analyzeCodeIssues } from "../utils/detectiveAnalyzer";
+import {
+  generateArchitectureSvg,
+  generateReportContent,
+  generateInteractiveHtml,
+  downloadTextFile,
+  downloadPngFromSvg,
+  downloadSvg,
+} from "../utils/exportEngine";
+import { useState, useMemo } from "react";
 import "./Reports.css";
 
 const reportTypes = [
   {
     title: "Code Analysis Report",
     description: "Functions, dependencies, complexity and code structure.",
-    details: [
-      "Code structure",
-      "Function breakdown",
-      "Complexity overview"
-    ]
+    details: ["Code structure", "Function breakdown", "Complexity overview"],
   },
   {
     title: "Architecture Report",
@@ -18,98 +23,83 @@ const reportTypes = [
     details: [
       "Module overview",
       "Dependency connections",
-      "Architecture diagram"
-    ]
+      "Architecture diagram",
+    ],
   },
   {
     title: "Execution Report",
-    description: "Execution flow, replay activity and runtime insights.",
-    details: [
-      "Execution steps",
-      "Runtime metrics",
-      "Output summary"
-    ]
+    description: "Static execution simulation; not measured runtime activity.",
+    details: ["Simulated steps", "Entry point", "Trace limitations"],
   },
   {
     title: "Security & Impact Report",
     description: "Detected issues, warnings and potential code impact.",
-    details: [
-      "Detected issues",
-      "Impact analysis",
-      "Suggested improvements"
-    ]
-  }
+    details: ["Detected issues", "Impact analysis", "Suggested improvements"],
+  },
 ];
 
 export default function Reports() {
   const [selected, setSelected] = useState(0);
-  const [format, setFormat] = useState("TXT");
+  const [format, setFormat] = useState("MD");
   const [generated, setGenerated] = useState(false);
 
   const report = reportTypes[selected];
 
-  const downloadReport = () => {
-    const content = `
-TRACEVERSE
-${report.title.toUpperCase()}
-==========================================
-
-Generated: ${new Date().toLocaleString()}
-
-PROJECT OVERVIEW
-Project: Sample Application
-Platform: Traceverse Code Intelligence
-Analysis Status: Prototype Preview
-
-REPORT DETAILS
-${report.details.map((item, index) => `${index + 1}. ${item}`).join("\n")}
-
-SUMMARY
-This report is generated using Traceverse prototype sample data.
-It demonstrates how code analysis insights can be organized
-into an exportable project report.
-
-NOTE
-This is a demonstration report. It does not represent
-a real analysis of uploaded source code.
-`;
-
-    const mimeType =
-      format === "TXT" ? "text/plain" : "text/markdown";
-
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = `traceverse-${report.title
-      .toLowerCase()
-      .replaceAll(" ", "-")}.${format.toLowerCase()}`;
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    URL.revokeObjectURL(url);
-    setGenerated(true);
-  };
+  const { graphData: g } = useGraph(),
+    [error, setError] = useState("");
+  const issues = useMemo(
+    () =>
+      Object.entries(g.files).flatMap(([f, s]) => analyzeCodeIssues(f, s, g)),
+    [g],
+  );
+  const svg = useMemo(() => generateArchitectureSvg(g), [g]),
+    visual = ["SVG", "PNG", "HTML"].includes(format);
+  const content = generateReportContent({
+    graphData: g,
+    issues,
+    reportType: report.title,
+    format,
+  });
+  const hotspots = [...g.nodes]
+    .sort((a, b) => (b.metrics?.complexity || 0) - (a.metrics?.complexity || 0))
+    .slice(0, 3);
+  async function downloadReport() {
+    const name =
+      g.project.name +
+      "-" +
+      report.title.toLowerCase().replaceAll(" ", "-") +
+      "." +
+      format.toLowerCase();
+    setError("");
+    setGenerated(false);
+    try {
+      if (format === "PNG") await downloadPngFromSvg(name, svg);
+      else if (format === "SVG") downloadSvg(name, svg);
+      else
+        downloadTextFile(
+          name,
+          format === "HTML" ? generateInteractiveHtml(g) : content,
+          { HTML: "text/html", MD: "text/markdown", JSON: "application/json" }[
+            format
+          ] || "text/plain",
+        );
+      setGenerated(true);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
 
   return (
     <div className="reports-page">
-
       {/* HEADER */}
 
       <div className="reports-header">
         <div>
-          <span className="reports-eyebrow">
-            TRACEVERSE / DOCUMENTATION
-          </span>
+          <span className="reports-eyebrow">TRACEVERSE / DOCUMENTATION</span>
 
           <h1>Exportable Reports</h1>
 
-          <p>
-            Generate and export structured insights from your codebase.
-          </p>
+          <p>Generate and export structured insights from your codebase.</p>
         </div>
 
         <div className="reports-header-meta">
@@ -121,29 +111,27 @@ a real analysis of uploaded source code.
 
       <div className="reports-summary">
         <div>
-          <span>AVAILABLE TEMPLATES</span>
-          <strong>04</strong>
+          <span>PROJECT FILES</span>
+          <strong>{Object.keys(g.files).length}</strong>
         </div>
 
         <div>
-          <span>EXPORT FORMATS</span>
-          <strong>02</strong>
+          <span>FUNCTIONS</span>
+          <strong>{g.nodes.filter((n) => n.kind === "function").length}</strong>
         </div>
 
         <div>
-          <span>REPORT STATUS</span>
-          <strong className="reports-ready">Ready to generate</strong>
+          <span>CALL EDGES</span>
+          <strong className="reports-ready">{g.edges.length}</strong>
         </div>
       </div>
 
       {/* MAIN LAYOUT */}
 
       <div className="reports-layout">
-
         {/* REPORT SELECTION */}
 
         <section className="reports-templates">
-
           <div className="reports-section-heading">
             <div>
               <span className="reports-section-index">01 / SELECTION</span>
@@ -161,12 +149,11 @@ a real analysis of uploaded source code.
                 }`}
                 onClick={() => {
                   setSelected(index);
+                  setFormat(index===1?"SVG":"MD");
                   setGenerated(false);
                 }}
               >
-                <span className="template-number">
-                  0{index + 1}
-                </span>
+                <span className="template-number">0{index + 1}</span>
 
                 <div className="report-template-content">
                   <strong>{item.title}</strong>
@@ -183,83 +170,83 @@ a real analysis of uploaded source code.
           <div className="reports-selection-note">
             <span>SELECTED TEMPLATE</span>
             <strong>{report.title}</strong>
-            <p>
-              {report.details.length} sections included in this report.
-            </p>
+            <p>{report.details.length} sections included in this report.</p>
           </div>
-
         </section>
 
         {/* REPORT PREVIEW */}
 
         <section className="report-preview">
-
           <div className="report-preview-heading">
             <div>
               <span className="reports-section-index">02 / PREVIEW</span>
               <h2>Document preview</h2>
             </div>
 
-            <span className="preview-format">A4 / DOCUMENT</span>
+            <span className="preview-format">{format} / PREVIEW</span>
           </div>
 
           <div className="report-document">
-
             <div className="document-brand">
-              <strong>TRACEVERSE<span>.</span></strong>
+              <strong>
+                TRACEVERSE<span>.</span>
+              </strong>
               <span>CODE INTELLIGENCE PLATFORM</span>
             </div>
 
             <div className="document-rule" />
 
-            <span className="document-tag">
-              PROJECT ANALYTICS / REPORT
-            </span>
+            <span className="document-tag">PROJECT ANALYTICS / REPORT</span>
 
             <h2>{report.title}</h2>
 
-            <p className="document-description">
-              {report.description}
-            </p>
+            <p className="document-description">{report.description}</p>
 
             <div className="document-meta">
               <div>
                 <span>PROJECT</span>
-                <strong>Sample Application</strong>
+                <strong>{g.project.name}</strong>
               </div>
 
               <div>
-                <span>GENERATED</span>
-                <strong>{new Date().toLocaleDateString()}</strong>
+                <span>FINDINGS</span>
+                <strong>{issues.length}</strong>
               </div>
             </div>
 
             <div className="document-rule" />
 
-            <h3>Report contents</h3>
-
-            {report.details.map((item, index) => (
-              <div className="document-detail" key={item}>
-                <span>0{index + 1}</span>
-                <strong>{item}</strong>
-                <span className="document-included">INCLUDED</span>
-              </div>
-            ))}
-
+            {visual ? (
+              <img
+                className="report-diagram"
+                alt="Architecture preview"
+                src={"data:image/svg+xml," + encodeURIComponent(svg)}
+              />
+            ) : (
+              <pre className="document-text">{content}</pre>
+            )}
             <div className="document-summary">
-              <span>REPORT SUMMARY</span>
-              <p>
-                This document provides a structured overview of
-                {` ${report.title.toLowerCase()} `}using the available
-                Traceverse prototype data.
-              </p>
+              <span>HIGHEST COMPLEXITY</span>
+              {hotspots.map((n) => (
+                <p key={n.id}>
+                  {n.label} · {n.metrics?.complexity} · {n.file}:{n.start_line}
+                </p>
+              ))}
+              <span>FINDINGS</span>
+              {issues.length ? (
+                issues.map((i) => (
+                  <p key={i.id}>
+                    {i.title} · {i.file}:{i.line}
+                  </p>
+                ))
+              ) : (
+                <p>No findings from current static rules</p>
+              )}
             </div>
-
             <div className="document-footer">
               <span>TRACEVERSE / CODE INTELLIGENCE</span>
-              <span>PROTOTYPE EDITION</span>
+              <span>{g.project.name}</span>
             </div>
-
           </div>
 
           {/* EXPORT CONTROLS */}
@@ -269,7 +256,7 @@ a real analysis of uploaded source code.
               <label>EXPORT FORMAT</label>
 
               <div className="report-format-options">
-                {["TXT", "MD"].map((item) => (
+                {(selected===1?["SVG","PNG","HTML","MD","TXT","JSON"]:["MD","TXT","JSON"]).map((item) => (
                   <button
                     key={item}
                     className={format === item ? "active" : ""}
@@ -284,28 +271,21 @@ a real analysis of uploaded source code.
               </div>
             </div>
 
-            <button
-              className="report-download"
-              onClick={downloadReport}
-            >
+            <button className="report-download" onClick={downloadReport}>
               EXPORT REPORT <span>↓</span>
             </button>
           </div>
 
+          {error && <p role="alert">{error}</p>}
           {generated && (
             <div className="report-success">
-              Report downloaded successfully.
+              Report export initiated.
             </div>
           )}
-
         </section>
-
       </div>
 
-      <div className="reports-note">
-        DEMONSTRATION REPORTS / SAMPLE PROTOTYPE DATA
-      </div>
-
+      <div className="reports-note">{g.project.name} / SOURCE ANALYSIS</div>
     </div>
   );
 }
