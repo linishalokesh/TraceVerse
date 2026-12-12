@@ -28,8 +28,8 @@ const reportTypes = [
   },
   {
     title: "Execution Report",
-    description: "Execution flow, replay activity and runtime insights.",
-    details: ["Execution steps", "Runtime metrics", "Output summary"],
+    description: "Static execution simulation; not measured runtime activity.",
+    details: ["Simulated steps", "Entry point", "Trace limitations"],
   },
   {
     title: "Security & Impact Report",
@@ -40,7 +40,7 @@ const reportTypes = [
 
 export default function Reports() {
   const [selected, setSelected] = useState(0);
-  const [format, setFormat] = useState("SVG");
+  const [format, setFormat] = useState("MD");
   const [generated, setGenerated] = useState(false);
 
   const report = reportTypes[selected];
@@ -149,6 +149,7 @@ export default function Reports() {
                 }`}
                 onClick={() => {
                   setSelected(index);
+                  setFormat(index===1?"SVG":"MD");
                   setGenerated(false);
                 }}
               >
@@ -182,7 +183,7 @@ export default function Reports() {
               <h2>Document preview</h2>
             </div>
 
-            <span className="preview-format">A4 / DOCUMENT</span>
+            <span className="preview-format">{format} / PREVIEW</span>
           </div>
 
           <div className="report-document">
@@ -239,7 +240,7 @@ export default function Reports() {
                   </p>
                 ))
               ) : (
-                <p>0 issues</p>
+                <p>No findings from current static rules</p>
               )}
             </div>
             <div className="document-footer">
@@ -255,7 +256,7 @@ export default function Reports() {
               <label>EXPORT FORMAT</label>
 
               <div className="report-format-options">
-                {["SVG", "PNG", "HTML", "MD", "TXT", "JSON"].map((item) => (
+                {(selected===1?["SVG","PNG","HTML","MD","TXT","JSON"]:["MD","TXT","JSON"]).map((item) => (
                   <button
                     key={item}
                     className={format === item ? "active" : ""}
@@ -278,7 +279,7 @@ export default function Reports() {
           {error && <p role="alert">{error}</p>}
           {generated && (
             <div className="report-success">
-              Report downloaded successfully.
+              Report export initiated.
             </div>
           )}
         </section>
