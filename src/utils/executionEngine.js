@@ -14,32 +14,6 @@ function isCallEdge(edge) {
   );
 }
 
-// Identify authentication-related symbols
-
-function isAuthNode(node) {
-  const text = [
-    node.id,
-    node.label,
-    node.name,
-    node.qualname
-  ].filter(Boolean).join(" ").toLowerCase();
-
-  return /auth|login|credential|permission|verify_token/.test(text);
-}
-
-// Identify payment-related symbols
-
-function isPaymentNode(node) {
-  const text = [
-    node.id,
-    node.label,
-    node.name,
-    node.qualname
-  ].filter(Boolean).join(" ").toLowerCase();
-
-  return /payment|charge_card|pay_card|checkout|billing/.test(text);
-}
-
 // Generate simulated execution trace
 
 export function generateExecutionTrace(
@@ -168,58 +142,9 @@ export function generateExecutionTrace(
       { depth }
     );
 
-    // Simulated authentication failure
-
     if (
-      scenario === "auth-failure" &&
-      isAuthNode(node)
-    ) {
-      addEvent(
-        "condition",
-        nodeId,
-        "Simulated authentication rejection",
-        {
-          depth,
-          condition: false,
-          simulated: true
-        }
-      );
-
-      addEvent(
-        "error",
-        nodeId,
-        "Simulated unauthorized access",
-        { depth }
-      );
-
-      active.delete(nodeId);
-
-      return false;
-    }
-
-    // Simulated payment failure
-
-    if (
-      scenario === "payment-failure" &&
-      isPaymentNode(node)
-    ) {
-      addEvent(
-        "error",
-        nodeId,
-        "Simulated payment processing failure",
-        { depth }
-      );
-
-      active.delete(nodeId);
-
-      return false;
-    }
-
-    // Generic simulated failure at entry point
-
-    if (
-      scenario === "failure" &&
-      nodeId === startId
+      (scenario === "failure" && nodeId === startId) ||
+      scenario === "fail:" + nodeId
     ) {
       addEvent(
         "error",

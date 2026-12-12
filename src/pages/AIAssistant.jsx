@@ -1,4 +1,4 @@
-import { useGraph } from "../context/GraphContext";
+import { useGraph } from "../context/useGraph";
 import { askCodeAssistant } from "../utils/ragEngine";
 
 import { useState, useEffect, useRef } from "react";
@@ -14,13 +14,12 @@ export default function AIAssistant() {
     },
   ]);
 
-  const { graphData, selectedNodeId, navigateToLocation } = useGraph();
+  const { graphData, ensureSource, selectedNodeId, navigateToLocation } = useGraph();
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState(
     "local-ast",
   );
   const revision=useRef(0), bottom=useRef(null);
-  useEffect(()=>{revision.current++;setMessages([{role:"bot",text:"Ask about "+graphData.project.name+" using local source evidence."}]);setBusy(false);setQuestion("");},[graphData]);
   useEffect(()=>{bottom.current?.scrollIntoView({block:"nearest"});},[messages,busy]);
   const symbols = [
     ...new Set(
@@ -37,14 +36,21 @@ export default function AIAssistant() {
     setQuestion("");
     setMessages((m) => [...m, { role: "user", text: query }]);
     try {
-      const result = await askCodeAssistant({ query, graphData, apiKey: null });
+      const text = query.toLowerCase();
+      const files = {...graphData.files};
+      const words = new Set(text.match(/[a-z0-9_]+/g) || []);
+      const matches = graphData.nodes.filter(n => n.file &&
+        (n.id === selectedNodeId || text.includes(n.file.toLowerCase()) || words.has(n.label.toLowerCase())));
+      const paths = [...new Set(matches.map(n => n.file))].filter(f => files[f] === undefined);
+      await Promise.all(paths.slice(0, 8).map(async f => { files[f] = await ensureSource(f); }));
+      const result = await askCodeAssistant({ query, graphData: {...graphData, files}, apiKey: null });
       if(request!==revision.current)return;
       setMode(result.mode);
       setMessages((m) => [
         ...m,
         { role: "bot", text: result.answer, citations: result.citations },
       ]);
-    } catch(e) {
+    } catch {
       if(request===revision.current)setMessages(m=>[...m,{role:"bot",text:"Unable to retrieve source evidence. Try again."}]);
     } finally {
       if(request===revision.current)setBusy(false);

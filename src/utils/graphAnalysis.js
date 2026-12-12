@@ -252,7 +252,7 @@ export function analyzeImpact(
 
   const eligibleNodes = graph.nodes.filter(
     (node) =>
-      ["module", "function", "method", "class"]
+      ["module", "function", "method", "procedure", "class"]
         .includes(node.type || node.kind)
   );
 

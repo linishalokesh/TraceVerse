@@ -48,6 +48,7 @@ it("parses GitHub URLs, filters trees and loads immutable raw contents", async (
   ).toHaveLength(1);
   const fetcher = vi
     .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({sha:"revision", commit:{tree:{sha:"abc"}}}))
     .mockResolvedValueOnce(
       Response.json({
         sha: "abc",
@@ -59,7 +60,9 @@ it("parses GitHub URLs, filters trees and loads immutable raw contents", async (
     expect(
       (await ingestGitHubRepo("org/repo", null, () => {})).nodes[0].label,
     ).toBe("run");
-    expect(fetcher.mock.calls[1][0]).toContain("/abc/src/a.py");
+    expect(fetcher.mock.calls[0][0]).toContain("/commits/HEAD");
+    expect(fetcher.mock.calls[1][0]).toContain("/git/trees/abc?recursive=1");
+    expect(fetcher.mock.calls[2][0]).toContain("/revision/src/a.py");
   } finally {
     fetcher.mockRestore();
   }
@@ -129,4 +132,18 @@ it("falls back from failed backend to local ZIP parsing", async () => {
   } finally {
     request.mockRestore();
   }
+});
+
+import { selectTour } from "../src/utils/selectTour";
+it("uses callable entries, distinct resolved callers and the highest severity finding", () => {
+  const nodes=["worker","submit","save"].map((id,i)=>({id,label:id,file:"app.py",kind:"method",start_line:i+1,end_line:i+1}));
+  const edges=[{source:"submit",target:"save"},{source:"worker",target:"save"},{source:"save",target:"worker",uncertain:true}];
+  const issues=[{file:"app.py",line:1,type:"Warning"},{file:"app.py",line:2,type:"Error"}];
+  const tour=selectTour({nodes,edges},issues);
+  expect(tour.entry.id).toBe("submit");
+  expect(tour.impact.id).toBe("save");
+  expect(tour.finding).toBe(issues[1]);
+  expect(tour.risk.id).toBe("submit");
+  expect(selectTour({nodes:[],edges:[]},[]).entry).toBeUndefined();
+  expect(selectTour({nodes,edges},[]).finding).toBeUndefined();
 });

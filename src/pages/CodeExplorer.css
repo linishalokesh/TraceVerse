@@ -1175,3 +1175,18 @@
 }
 
 .explorer-file-browser{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0;color:var(--muted);font-size:12px}.explorer-file-browser label{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.explorer-file-browser input{flex:1;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px 10px}.explorer-file-results{flex-basis:100%;max-height:220px;overflow:auto;border:1px solid var(--line);background:var(--surface)}.explorer-file-results button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 12px;color:var(--ink);font:12px var(--mono);overflow-wrap:anywhere}.explorer-file-results button:hover{color:var(--accent);background:var(--raised)}.explorer-file-results p{padding:0 12px}
+
+.tab-divider {margin:4px 7px;border-left:1px solid var(--line)}
+.graph-toolbar .graph-search,.graph-search input {min-width:0}
+.graph-toolbar .tour-launch {color:var(--accent);white-space:nowrap;background:var(--amber-light);border-color:var(--line)}
+.tour-launch:disabled {opacity:.55;cursor:default}
+.studio-stage .open-analyzer {display:block;margin-top:10px;color:var(--accent)}
+.tour-banner {position:absolute;top:0;left:0;right:0;z-index:3;padding:10px 14px;height:72px;color:var(--ink);background:var(--raised);border-radius:6px 6px 0 0}
+.tour-banner div {flex:1;min-width:0;font-size:13px}
+.tour-banner span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);margin-top:5px;font-size:12px}
+.tour-banner progress {position:absolute;bottom:0;left:0;height:3px;width:100%;accent-color:var(--accent)}
+.tour-banner progress::-webkit-progress-bar {background:var(--line)}
+.tour-banner progress::-webkit-progress-value {background:var(--accent)}
+.studio-stage:has(.tour-banner) {padding-top:72px}
+.studio-stage:has(.tour-banner) :is(.studio-controls,.studio-fullscreen) {top:80px}
+.studio-node strong {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

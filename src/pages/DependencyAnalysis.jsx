@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, GitFork } from "lucide-react";
-import { useGraph } from "../context/GraphContext";
+import { useGraph } from "../context/useGraph";
 import { analyzeImpact } from "../utils/impactAnalyzer";
 
 export default function ImpactAnalysis() {
@@ -40,7 +40,7 @@ export default function ImpactAnalysis() {
       {!paths[k].size&&<p>No resolved connections within this depth.</p>}
       {Array.from({length:depth},(_,i)=>i+1).map(h=>{const entries=[...paths[k]].filter(([,p])=>p.length===h+1);return entries.length>0&&<div key={h}><small style={{display:"block",padding:"10px 0",color:"var(--accent)"}}>HOP {h} ┬╖ {entries.length} symbols</small>{entries.map(([id])=>{const n=byId.get(id);return <button className="impact-entry" aria-pressed={focused===id} style={focused===id?{background:"var(--raised)",borderLeft:"2px solid var(--accent)"}:undefined} key={id} onClick={()=>focus(id)}><span>{n.label}</span><small>{n.file}:{n.start_line}</small><ArrowUpRight size={15}/></button>;})}</div>;})}</div>)}
     </div>
-    {active&&activePath&&<div className="impact-table" style={{padding:16}}><h2>Shortest resolved path</h2><p style={{color:"var(--muted)"}}>Arrows indicate call direction. Click any symbol to open its source.</p><div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}}>{(paths.upstream.get(focused)===activePath?[...activePath].reverse():activePath).map((id,i)=><span key={id} style={{display:"inline-flex",gap:8,alignItems:"center"}}>{i>0&&"ΓåÆ"}<button style={style} onClick={()=>jump(byId.get(id))}>{byId.get(id)?.label}</button></span>)}</div><button style={{...style,marginTop:12}} onClick={()=>jump(active)}>Inspect {active.label} in Code Explorer Γåù</button></div>}
+    {active&&activePath&&<div className="impact-table" style={{padding:16}}><h2>Shortest resolved path</h2><p style={{color:"var(--muted)"}}>Arrows indicate call direction. Click any symbol to open its source.</p><div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}}>{(paths.upstream.get(focused)===activePath?[...activePath].reverse():activePath).map((id,i)=><span key={id} style={{display:"inline-flex",gap:8,alignItems:"center"}}>{i>0&&"ΓåÆ"}<button style={style} onClick={()=>jump(byId.get(id))}>{byId.get(id)?.label}</button></span>)}</div><button style={{...style,marginTop:12}} onClick={()=>jump(active)}>Inspect {active.label} in Studio Γåù</button></div>}
     <p style={{color:"var(--muted)",fontSize:12}}>Static reachability is not proof of a runtime failure. Unresolved calls and dynamic dispatch may hide additional dependencies.</p>
   </section>;
 }

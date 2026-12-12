@@ -1,4 +1,5 @@
-import mockGraph from "../data/mockGraph.json";
+import { parseProject, supportedPath } from "../utils/codeParser";
+import { parseRepoUrl } from "../utils/githubIngest";
 
 import {
   normalizeGraph
@@ -43,13 +44,24 @@ async function apiRequest(endpoint, options = {}) {
 // Check backend availability
 
 export async function checkBackendHealth() {
-  return apiRequest("/api/health");
+  return apiRequest("/api/health", {signal: AbortSignal.timeout(3000)});
 }
 
-// Load sample repository
+export function listRepositories() {
+  return apiRequest("/api/repos");
+}
 
-export function getMockGraph() {
-  return normalizeGraph(mockGraph);
+export function loadLocalRepository(path) {
+  if (!path?.trim()) throw new Error("Enter a local folder path.");
+  return apiRequest("/api/repos/local", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({path: path.trim()})
+  });
+}
+
+export function deleteRepository(id) {
+  return apiRequest("/api/repos/" + encodeURIComponent(id), {method: "DELETE"});
 }
 
 // Import GitHub repository
@@ -199,18 +211,36 @@ export async function getRepositoryGraph(
     `/api/repos/${encodeURIComponent(repoId)}/graph?level=full`
   );
 
-  const { sourceFiles, warnings } =
-    await fetchSourceFiles(
-      repoId,
-      rawGraph.files || [],
-      onProgress
-    );
+  const paths = new Set((rawGraph.files || []).map(file => file.path ?? file));
+  const priorities = new Map();
+  for (const node of rawGraph.nodes) {
+    if (!node.file || node.type === "package") continue;
+    paths.add(node.file);
+    const rank = node.tags?.includes("entrypoint") ? 3 : node.type === "module" ? 1 : 2;
+    priorities.set(node.file, Math.max(rank, priorities.get(node.file) || 0));
+  }
+  const ordered = [...paths].sort((a,b) => (priorities.get(b)||0) - (priorities.get(a)||0));
+  // A saved analysis can include file metadata without any backend symbols.
+  // Parse supported sources from the saved snapshot rather than cloning HEAD again.
+  const candidates = rawGraph.nodes.length ? [] : ordered.filter(supportedPath);
+  const eager = candidates.length ? candidates.slice(0, 64)
+    : ordered.length > 40 ? ordered.slice(0, 8) : ordered;
+  const { sourceFiles, warnings } = await fetchSourceFiles(repoId, eager, onProgress);
+  let parsed;
+  if (candidates.length && Object.keys(sourceFiles).length) {
+    onProgress?.("Parsing repository sources in the browser...");
+    parsed = parseProject(rawGraph.repo_name || repoId, sourceFiles);
+    if (candidates.length > eager.length)
+      warnings.push("Partial graph: parsed the first 64 supported files. Other files open on demand.");
+    warnings.push(...parsed.warnings);
+  }
 
   onProgress?.("Preparing visualization data...");
 
-  return normalizeGraph({
+  const graph = normalizeGraph({
     ...rawGraph,
-
+    ...(parsed && {nodes:parsed.nodes, edges:parsed.edges, browserParsed:true}),
+    sourcePaths: ordered,
     sourceFiles,
 
     warnings: [
@@ -220,10 +250,12 @@ export async function getRepositoryGraph(
 
     repository: {
       name: rawGraph.repo_name,
-      language: "Python",
+      language: parsed?.project.language || Object.keys(rawGraph.stats?.languages || {}).join(", ") || rawGraph.nodes[0]?.language || "Unknown",
       isMock: false
     }
   });
+  // Keep unresolved calls for Studio just as direct browser imports do.
+  return parsed ? {...graph, edges:parsed.edges} : graph;
 }
 
 // Complete GitHub repository ingestion workflow
@@ -234,7 +266,8 @@ export async function loadGitRepository(
 ) {
   onProgress?.("Cloning and analyzing repository...");
 
-  const result = await ingestGitRepository(url);
+  const {owner, repo, ref} = parseRepoUrl(url);
+  const result = await ingestGitRepository("https://github.com/" + owner + "/" + repo, ref === "HEAD" ? null : ref);
 
   return getRepositoryGraph(
     result.repo_id,

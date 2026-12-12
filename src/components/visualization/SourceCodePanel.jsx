@@ -110,7 +110,7 @@ export default function SourceCodePanel({
 
     editor.revealLineInCenter(activeLine);
 
-  }, [activeLine, node?.id, hasSource, editorReady, code]);
+  }, [activeLine, node, hasSource, editorReady, code]);
 
   if (!node) {
     return (

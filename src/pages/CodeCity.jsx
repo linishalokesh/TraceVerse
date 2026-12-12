@@ -5,10 +5,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 const palette = [0x00e5ff,0x9365ff,0xff48b6,0x46ffad,0xffc45c,0x4c8dff];
 export default function CodeCity({ g, onSelect }) {
   const host = useRef(null), selectRef = useRef(onSelect), reset = useRef(null);
-  selectRef.current = onSelect;
+  useEffect(() => { selectRef.current = onSelect; }, [onSelect]);
   const [hover, tip] = useState(null), [links, setLinks] = useState(true);
   const linkLayer = useRef(null);
-  useEffect(() => { if(linkLayer.current) linkLayer.current.visible=links; },[links]);
   useEffect(() => {
     const el=host.current;
     let renderer;
@@ -68,7 +67,7 @@ export default function CodeCity({ g, onSelect }) {
         const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture,color:c,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));glow.position.set(px,h+.15,pz);glow.scale.set(2.2,2.2,1);scene.add(glow);
       });
     });
-    const layer=new THREE.Group();scene.add(layer);linkLayer.current=layer;layer.visible=links;
+    const layer=new THREE.Group();scene.add(layer);linkLayer.current=layer;
     const points=[],colors=[],particles=[];
     for(const e of g.edges){
       const a=positions.get(e.source),b=positions.get(e.target);
@@ -91,6 +90,7 @@ export default function CodeCity({ g, onSelect }) {
     let frame;function animate(t){frame=requestAnimationFrame(animate);controls.update();for(const {sprite,detail} of labels) sprite.visible=!detail||camera.position.distanceTo(sprite.position)<Math.min(35,stride*2.5);if(layer.visible){particles.forEach((curve,i)=>curve.getPoint((t*.0003+i*.618)%1).toArray(pulseData,i*3));pulseGeo.attributes.position.needsUpdate=true;}renderer.render(scene,camera);}frame=requestAnimationFrame(animate);
     return()=>{cancelAnimationFrame(frame);resize.disconnect();controls.dispose();const disposed=new Set();scene.traverse(o=>{for(const resource of [o.geometry,o.material])if(resource&&!disposed.has(resource)){resource.map?.dispose();resource.dispose();disposed.add(resource);}});glowTexture.dispose();renderer.dispose();canvas.remove();linkLayer.current=null;reset.current=null;};
   },[g]);
+  useEffect(() => { if (linkLayer.current) linkLayer.current.visible = links; }, [g, links]);
   return <div className="city-frame" style={{background:"#050811",border:"1px solid #26334b",borderRadius:8,overflow:"hidden"}}>
     <div style={{display:"flex",flexWrap:"wrap",gap:14,alignItems:"center",padding:"12px 16px",color:"#b6c9e4",fontSize:12}}>
       <strong style={{color:"#79eaff"}}>CODE CITY / 3D</strong><span>{Object.keys(g.files).length} districts · {g.nodes.length} symbols · {g.edges.filter(e=>e.target&&!e.uncertain).length} resolved links</span>

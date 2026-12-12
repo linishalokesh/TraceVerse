@@ -1,6 +1,5 @@
 import {
-  createContext,
-  useContext,
+
   useState,
   useMemo,
   useCallback,
@@ -21,6 +20,8 @@ import {
 } from "../utils/codeParser";
 
 import {
+  checkBackendHealth, listRepositories, loadLocalRepository, deleteRepository,
+  getRepositoryGraph, fetchRepositoryFile,
   fetchRepositoryGraph,
   loadGitRepository,
   loadZipRepository
@@ -31,7 +32,7 @@ import {
   extractSourceFiles
 } from "../utils/graphAdapter.js";
 
-const GraphContext = createContext(null);
+import { GraphContext } from "./useGraph";
 
 // Prepare graph for existing frontend components
 
@@ -49,7 +50,7 @@ function prepareGraph(rawGraph, isMock = false) {
   return {
     ...normalized,
 
-    files: normalized.sourceFiles,
+    files: { ...Object.fromEntries((rawGraph.sourcePaths || []).map(path => [path, undefined])), ...normalized.sourceFiles },
 
     // Preserve unresolved local-parser edges
 
@@ -197,7 +198,7 @@ export function GraphProvider({ children, onNavigate }) {
         activeLine: 1
       });
 
-      const engine = prepared.repo_id
+      const engine = prepared.repo_id && !prepared.browserParsed
         ? "Python backend"
         : "Local parser";
 
@@ -251,7 +252,7 @@ export function GraphProvider({ children, onNavigate }) {
               progress
             );
 
-            if (hasPythonGraph(result)) {
+            if (hasPythonGraph(result) || (result.browserParsed && result.nodes.length)) {
               return result;
             }
 
@@ -289,7 +290,7 @@ export function GraphProvider({ children, onNavigate }) {
             progress
           );
 
-          if (hasPythonGraph(result)) {
+          if (hasPythonGraph(result) || (result.browserParsed && result.nodes.length)) {
             return result;
           }
 
@@ -406,10 +407,37 @@ export function GraphProvider({ children, onNavigate }) {
         selectedNodeId
       });
 
-      onNavigate?.("Code Explorer");
+      onNavigate?.("Studio");
     },
     [onNavigate]
   );
+
+  const openRepository = useCallback(id => ingest(progress => getRepositoryGraph(id, progress)), [ingest]);
+  const analyzeLocal = useCallback(path => ingest(async progress => {
+    const result = await loadLocalRepository(path);
+    return getRepositoryGraph(result.repo_id, progress);
+  }), [ingest]);
+
+  const pending = useRef(new Map());
+  const ensureSource = useCallback(async file => {
+    const id = graphData.repo_id;
+    if (!id || !file || !Object.hasOwn(graphData.files, file) || typeof graphData.files[file] === "string")
+      return graphData.files[file];
+    const key = JSON.stringify([id, file]);
+    if (!pending.current.has(key)) {
+      const request = fetchRepositoryFile(id, file).then(({content}) => {
+        if (typeof content !== "string") throw Error("Missing file content");
+        setGraphData(previous => previous.repo_id !== id ? previous : {
+          ...previous,
+          files: {...previous.files, [file]:content},
+          sourceFiles: {...previous.sourceFiles, [file]:content}
+        });
+        return content;
+      }).catch(() => undefined).finally(() => pending.current.delete(key));
+      pending.current.set(key, request);
+    }
+    return pending.current.get(key);
+  }, [graphData]);
 
   // Shared application context
 
@@ -421,6 +449,8 @@ export function GraphProvider({ children, onNavigate }) {
     setGraphData,
     ...location,
 
+    checkBackendHealth, listRepositories, loadLocalRepository: analyzeLocal,
+    deleteRepository, openRepository, ensureSource,
     ingestFile,
     ingestGitHubRepo,
     loadSampleProject,
@@ -460,16 +490,4 @@ export function GraphProvider({ children, onNavigate }) {
       {children}
     </GraphContext.Provider>
   );
-}
-
-export function useGraph() {
-  const context = useContext(GraphContext);
-
-  if (!context) {
-    throw new Error(
-      "useGraph must be used inside GraphProvider"
-    );
-  }
-
-  return context;
 }

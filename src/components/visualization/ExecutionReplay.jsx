@@ -27,32 +27,6 @@ function isCallEdge(edge) {
   );
 }
 
-// Identify authentication-related symbols
-
-function isAuthNode(node) {
-  return /auth|login|credential|permission|verify_token/i.test(
-    [
-      node.id,
-      node.label,
-      node.name,
-      node.qualname
-    ].filter(Boolean).join(" ")
-  );
-}
-
-// Identify payment-related symbols
-
-function isPaymentNode(node) {
-  return /payment|charge_card|pay_card|checkout|billing/i.test(
-    [
-      node.id,
-      node.label,
-      node.name,
-      node.qualname
-    ].filter(Boolean).join(" ")
-  );
-}
-
 // Find symbols reachable from the entry point
 
 function getReachableNodes(graph, entry) {
@@ -124,7 +98,7 @@ export default function ExecutionReplay({
       .filter((node) =>
         !node.nodeType &&
         node.file &&
-        ["function", "method", "module"].includes(
+        ["function", "method", "procedure", "module"].includes(
           node.type || node.kind
         )
       )
@@ -169,13 +143,7 @@ export default function ExecutionReplay({
     [executionGraph, entry]
   );
 
-  const hasAuth = reachableNodes.some(
-    isAuthNode
-  );
 
-  const hasPayment = reachableNodes.some(
-    isPaymentNode
-  );
 
   const validEntry = entryNodes.some(
     (node) => node.id === entry
@@ -184,8 +152,7 @@ export default function ExecutionReplay({
   const validScenario =
     scenario === "success" ||
     scenario === "failure" ||
-    (scenario === "auth-failure" && hasAuth) ||
-    (scenario === "payment-failure" && hasPayment);
+    reachableNodes.some(node => scenario === "fail:" + node.id);
 
   const currentEvent = events[step];
 
@@ -201,31 +168,6 @@ export default function ExecutionReplay({
     finished &&
     !hasErrors &&
     currentEvent?.success === true;
-
-  // Reset when repository changes
-
-  useEffect(() => {
-    setEntry(entryNodes[0]?.id || "");
-
-    setScenario("success");
-
-    setEvents([]);
-
-    setStep(-1);
-
-    setPlaying(false);
-  }, [graph, entryNodes]);
-
-  // Reset unavailable scenarios
-
-  useEffect(() => {
-    if (!validScenario) {
-      setScenario("success");
-      setEvents([]);
-      setStep(-1);
-      setPlaying(false);
-    }
-  }, [validScenario]);
 
   // Start execution replay
 
@@ -277,6 +219,7 @@ export default function ExecutionReplay({
     }
 
     const timer = setTimeout(() => {
+      if (step + 1 >= events.length - 1) setPlaying(false);
       setStep((previous) =>
         Math.min(
           previous + 1,
@@ -294,14 +237,6 @@ export default function ExecutionReplay({
     finished,
     events.length
   ]);
-
-  // Stop playback when finished
-
-  useEffect(() => {
-    if (finished) {
-      setPlaying(false);
-    }
-  }, [finished]);
 
   // Synchronize execution with 3D Code City
 
@@ -453,19 +388,11 @@ export default function ExecutionReplay({
             Simulated entry-point failure
           </option>
 
-          <option
-            value="auth-failure"
-            disabled={!hasAuth}
-          >
-            Authentication failure
-          </option>
-
-          <option
-            value="payment-failure"
-            disabled={!hasPayment}
-          >
-            Payment failure
-          </option>
+          {reachableNodes.map(node => (
+              <option key={node.id} value={"fail:" + node.id}>
+                Fail at {node.label || node.name} · {node.file}:{node.start_line}
+              </option>
+            ))}
 
         </select>
 

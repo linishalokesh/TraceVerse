@@ -1,4 +1,5 @@
-import { useGraph } from "../context/GraphContext";
+import { isCallable } from "../utils/symbols";
+import { useGraph } from "../context/useGraph";
 import { analyzeCodeIssues } from "../utils/detectiveAnalyzer";
 import {
   generateArchitectureSvg,
@@ -117,7 +118,7 @@ export default function Reports() {
 
         <div>
           <span>FUNCTIONS</span>
-          <strong>{g.nodes.filter((n) => n.kind === "function").length}</strong>
+          <strong>{g.nodes.filter(isCallable).length}</strong>
         </div>
 
         <div>
@@ -187,6 +188,7 @@ export default function Reports() {
           </div>
 
           <div className="report-document">
+            {Object.values(g.files).some(s=>typeof s!=="string") && <p>Findings cover loaded source files only.</p>}
             <div className="document-brand">
               <strong>
                 TRACEVERSE<span>.</span>

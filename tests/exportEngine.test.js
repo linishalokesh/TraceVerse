@@ -17,7 +17,7 @@ it("protects embedded script boundaries", () =>
   expect(
     generateInteractiveHtml({ ...g, files: { a: "</script><img>" } }),
   ).not.toContain("</script><img>"));
-it.each(["MD", "TXT", "JSON"])("exports real counts for %s", (format) =>
+it.each(["MD", "TXT"])("exports real counts for %s", (format) =>
   expect(generateReportContent({ graphData: g, issues: [], format })).toContain(
     String(g.nodes.length),
   ),
@@ -31,4 +31,13 @@ it("routes same-file calls around the right edge", () => {
     edges: [{ source: nodes[0].id, target: nodes[1].id }],
   });
   expect(svg).toContain("M195 86 C230 86 230 171 195 171");
+});
+
+it("exports structured JSON metrics", () => {
+  const report = JSON.parse(generateReportContent({graphData:g, issues:[], format:"JSON"}));
+  expect(report.project).toBe(g.project.name);
+  expect(report.files).toBe(Object.keys(g.files).length);
+  expect(report.functions).toBe(g.nodes.filter(n=>n.kind==="function").length);
+  expect(report.complexity).toHaveLength(g.nodes.length);
+  expect(report.resolvedEdges + report.unresolvedEdges).toBe(g.edges.length);
 });

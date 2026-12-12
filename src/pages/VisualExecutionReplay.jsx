@@ -32,7 +32,7 @@ import {
   getExecutionMetrics
 } from "../utils/executionEngine";
 
-import { useGraph } from "../context/GraphContext";
+import { useGraph } from "../context/useGraph";
 
 import "@xyflow/react/dist/style.css";
 import "./LiveReplay.css";
@@ -56,32 +56,6 @@ function isCallEdge(edge) {
   return (
     !edge.uncertain &&
     ["call", "calls"].includes(type)
-  );
-}
-
-// Identify authentication-related symbols
-
-function isAuthNode(node) {
-  return /auth|login|credential|permission|verify_token/i.test(
-    [
-      node.id,
-      node.label,
-      node.name,
-      node.qualname
-    ].filter(Boolean).join(" ")
-  );
-}
-
-// Identify payment-related symbols
-
-function isPaymentNode(node) {
-  return /payment|charge_card|pay_card|checkout|billing/i.test(
-    [
-      node.id,
-      node.label,
-      node.name,
-      node.qualname
-    ].filter(Boolean).join(" ")
   );
 }
 
@@ -294,7 +268,7 @@ export default function VisualExecutionReplay({
       .filter((node) =>
         !node.nodeType &&
         node.file &&
-        ["function", "method", "module"].includes(
+        ["function", "method", "procedure", "module"].includes(
           node.type || node.kind
         )
       )
@@ -331,8 +305,7 @@ export default function VisualExecutionReplay({
   const [inspectedId, setInspectedId] =
     useState(null);
 
-  const [graphVersion, setGraphVersion] =
-    useState(0);
+
 
   // Find reachable symbols for failure scenarios
 
@@ -345,51 +318,12 @@ export default function VisualExecutionReplay({
     [executionGraph, startId]
   );
 
-  const hasAuth = reachableNodes.some(
-    isAuthNode
-  );
 
-  const hasPayment = reachableNodes.some(
-    isPaymentNode
-  );
 
   const validScenario =
     scenario === "success" ||
     scenario === "failure" ||
-    (scenario === "auth-failure" && hasAuth) ||
-    (scenario === "payment-failure" && hasPayment);
-
-  // Reset when repository changes
-
-  useEffect(() => {
-    setStartId(entryNodes[0]?.id || "");
-
-    setScenario("success");
-
-    setEvents([]);
-
-    setCurrentStep(-1);
-
-    setIsPlaying(false);
-
-    setInspectedId(null);
-
-    setGraphVersion(
-      (version) => version + 1
-    );
-  }, [graph, entryNodes]);
-
-  // Reset unavailable failure scenarios
-
-  useEffect(() => {
-    if (!validScenario) {
-      setScenario("success");
-      setEvents([]);
-      setCurrentStep(-1);
-      setIsPlaying(false);
-      setInspectedId(null);
-    }
-  }, [validScenario]);
+    reachableNodes.some(node => scenario === "fail:" + node.id);
 
   // Calculate current execution state
 
@@ -463,11 +397,11 @@ export default function VisualExecutionReplay({
     }
 
     if (currentStep >= events.length - 1) {
-      setIsPlaying(false);
       return;
     }
 
     const timer = setTimeout(() => {
+      if (currentStep + 1 >= events.length - 1) setIsPlaying(false);
       setCurrentStep(
         (step) => step + 1
       );
@@ -745,19 +679,11 @@ export default function VisualExecutionReplay({
               Simulated entry-point failure
             </option>
 
-            <option
-              value="auth-failure"
-              disabled={!hasAuth}
-            >
-              Authentication failure
-            </option>
-
-            <option
-              value="payment-failure"
-              disabled={!hasPayment}
-            >
-              Payment failure
-            </option>
+            {reachableNodes.map(node => (
+              <option key={node.id} value={"fail:" + node.id}>
+                Fail at {node.label || node.name} · {node.file}:{node.start_line}
+              </option>
+            ))}
 
           </select>
 
@@ -819,7 +745,6 @@ export default function VisualExecutionReplay({
           <div className="replay-graph">
 
             <ReactFlow
-              key={graphVersion}
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
@@ -1102,7 +1027,7 @@ export default function VisualExecutionReplay({
 
                 <FileCode size={16} />
 
-                Open in Code Explorer
+                Open in Studio
 
               </button>
 

@@ -1,4 +1,4 @@
-import { useGraph } from "../context/GraphContext";
+import { useGraph } from "../context/useGraph";
 import {
   analyzeCodeIssues,
   generateDetectiveChallenges,
@@ -7,8 +7,8 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import "./CodeDetective.css";
 
 export default function CodeDetective() {
-  const { graphData: g, navigateToLocation } = useGraph();
-  const [chosenFile, setFile] = useState(Object.keys(g.files)[0]),
+  const { graphData: g, activeFile, ensureSource, navigateToLocation } = useGraph();
+  const [chosenFile, setFile] = useState(activeFile || Object.keys(g.files)[0]),
     [paste, setPaste] = useState(""),
     [language, setLanguage] = useState("py");
 
@@ -17,6 +17,7 @@ export default function CodeDetective() {
   const custom = file === ":paste",
     source = custom ? paste : g.files[file] || "",
     sampleCode = source.split(/\r?\n/);
+  useEffect(()=>{if(!custom) void ensureSource(file);},[custom,file,ensureSource]);
   const issues = useMemo(
     () => analyzeCodeIssues(custom ? "pasted." + language : file, source, g),
     [file, source, g, language, custom],
@@ -29,12 +30,10 @@ export default function CodeDetective() {
     setSelected = (i) => {setIssueId(i.id);if(!custom)setFile(i.file);};
   const lineRef=useRef(null);
   useEffect(()=>{lineRef.current?.scrollIntoView({block:"nearest",inline:"nearest"});},[selected?.id,file]);
-  useEffect(()=>{setReviewed({});setIssueId(null);},[g]);
   const [mode, setMode] = useState("Issue Scanner"),
     [index, next] = useState(0),
     [answers, answer] = useState({}),
     [hint, showHint] = useState(false);
-  useEffect(()=>{next(0);answer({});showHint(false);},[g]);
   const quizzes = useMemo(() => mode==="Detective Challenges"?generateDetectiveChallenges(g):[], [g,mode]),
     q = quizzes[index];
   return (
@@ -95,7 +94,7 @@ export default function CodeDetective() {
               <button
                 onClick={() => navigateToLocation(q.targetFile, q.targetLine)}
               >
-                Inspect in Code Explorer
+                Inspect in Studio
               </button>
               <button
                 onClick={() => {
@@ -173,7 +172,7 @@ export default function CodeDetective() {
               <div className="detective-file">
                 <span>{custom ? "Pasted code" : file}</span>
                 <span className="file-status">
-                  {custom ? "DRAFT" : "PROJECT FILE"}
+                  {custom ? "DRAFT" : typeof g.files[file] === "string" ? "PROJECT FILE" : "SOURCE PENDING OR UNAVAILABLE"}
                 </span>
               </div>
 

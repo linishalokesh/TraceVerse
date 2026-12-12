@@ -1,3 +1,4 @@
+import CityLabel from "./CityLabel";
 import {
   useState,
   useEffect,
@@ -12,7 +13,7 @@ import {
   OrbitControls,
   Grid,
   Line,
-  Html,
+
   GizmoHelper,
   GizmoViewport
 } from "@react-three/drei";
@@ -29,16 +30,15 @@ import {
 
 import * as THREE from "three";
 
-import Building, {
-  getComplexityColor
-} from "./Building.jsx";
+import Building from "./Building.jsx";
+import { getComplexityColor } from "./complexityColor";
 
 import CameraController from "./CameraController.jsx";
 import ExecutionReplay from "./ExecutionReplay.jsx";
 import SourceCodePanel from "./SourceCodePanel.jsx";
 
 import { analyzeImpact } from "../../utils/graphAnalysis.js";
-import { useGraph } from "../../context/GraphContext.jsx";
+import { useGraph } from "../../context/useGraph.js";
 
 import "./CodeCity.css";
 
@@ -81,7 +81,7 @@ function isVisibleSymbol(node) {
   return (
     Boolean(node.file) &&
     !node.nodeType &&
-    ["module", "function", "method", "class"]
+    ["module", "function", "method", "procedure", "class"]
       .includes(type)
   );
 }
@@ -365,23 +365,8 @@ function District({ district }) {
 
       </mesh>
 
-      <Html
-        position={[
-          0,
-          0.25,
-          district.depth / 2 + 0.4
-        ]}
-        center
-        distanceFactor={15}
-      >
-
-        <div className="city-district-label">
-
-          {district.name.toUpperCase()}
-
-        </div>
-
-      </Html>
+      <CityLabel position={[0, 0.25, district.depth / 2 + 0.4]}
+        distanceFactor={15} text={district.name.toUpperCase()} />
 
     </group>
   );
@@ -851,36 +836,7 @@ export default function CodeCity() {
   }, [tour, tourStep]);
 
   // ====================================================
-  // RESET WHEN REPOSITORY CHANGES
-  // ====================================================
 
-  useEffect(() => {
-
-    setSelectedId(null);
-
-    setFocusId(null);
-
-    setFocusKey(
-      (previous) => previous + 1
-    );
-
-    setAnalysis(null);
-
-    setImpacted([]);
-
-    setTour([]);
-
-    setTourStep(0);
-
-    setReplay(false);
-
-    setExecutionFrame(null);
-
-    setExecutionKey(
-      (previous) => previous + 1
-    );
-
-  }, [cityGraph]);
 
   // ====================================================
   // REPOSITORY METRICS
@@ -1374,7 +1330,7 @@ export default function CodeCity() {
           {cityGraph.nodes.length > 0 ? (
 
             <Canvas
-              shadows
+              shadows="percentage"
               dpr={[1, 1.5]}
               camera={{
                 position: [24, 24, 30],

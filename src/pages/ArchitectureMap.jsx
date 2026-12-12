@@ -5,7 +5,7 @@ import {
   useCallback
 } from "react";
 
-import { useGraph } from "../context/GraphContext";
+import { useGraph } from "../context/useGraph";
 
 import StudioGraph from "./StudioGraph";
 

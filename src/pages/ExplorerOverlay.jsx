@@ -1,11 +1,12 @@
 import GraphIntel from "./GraphIntel";
 export default function ExplorerOverlay({
-  mode,replay,
+  mode,replay,openPanel,
   node,
   g,
   impact,
   issues,
   switchMode,
+  startReplay,
   split,
   jump,
   line,
@@ -13,12 +14,18 @@ export default function ExplorerOverlay({
   if (!mode || !node?.id) return null;
   const callers = g.edges
     .filter((e) => e.target === node.id && !e.uncertain)
-    .map((e) => g.nodes.find((n) => n.id === e.source)?.label);
+    .map((e) => g.nodes.find((n) => n.id === e.source))
+    .filter(Boolean);
   const callees = g.edges
     .filter((e) => e.source === node.id)
-    .map((e) => g.nodes.find((n) => n.id === e.target)?.label || e.callee);
+    .map((e) => ({
+      node: g.nodes.find((n) => n.id === e.target),
+      label: g.nodes.find((n) => n.id === e.target)?.label || e.callee,
+      uncertain: e.uncertain,
+    }));
   return (
     <aside className="studio-overlay">
+      {typeof g.files[node.file] !== "string" && <p>Source pending or unavailable.</p>}
       <button
         className="studio-close"
         aria-label="Close inspector"
@@ -36,14 +43,41 @@ export default function ExplorerOverlay({
           <h3>{node.label}</h3>
           {mode === "Source" ? (
             <>
-              <p>
-                {node.kind} · {node.metrics?.loc} lines · complexity{" "}
-                {node.metrics?.complexity}
-              </p>
-              <p>
-                Called by {callers.join(", ") || "no resolved callers"}. Calls{" "}
-                {callees.join(", ") || "no recorded dependencies"}.
-              </p>
+              <div className="overlay-chips">
+                <span className="chip-stat">{node.kind}</span>
+                <span className="chip-stat">{node.metrics?.loc ?? "—"} lines</span>
+                <span className="chip-stat">CC {node.metrics?.complexity ?? "—"}</span>
+              </div>
+              {(callers.length > 0 || callees.length > 0) && (
+                <div className="overlay-links">
+                  {callers.map((c) => (
+                    <button
+                      key={"in-" + c.id}
+                      className="link-chip caller"
+                      onClick={() => jump(c.file, c.start_line, c.id)}
+                      title={`Jump to caller ${c.label}`}
+                    >
+                      ← {c.label}
+                    </button>
+                  ))}
+                  {callees.map((c, idx) =>
+                    c.node ? (
+                      <button
+                        key={"out-" + c.node.id + "-" + idx}
+                        className="link-chip callee"
+                        onClick={() => jump(c.node.file, c.node.start_line, c.node.id)}
+                        title={`Jump to ${c.label}`}
+                      >
+                        {c.label} →
+                      </button>
+                    ) : (
+                      <span key={"ext-" + idx} className="link-chip muted">
+                        {c.label}
+                      </span>
+                    ),
+                  )}
+                </div>
+              )}
               <pre>
                 {g.files[node.file]
                   ?.split("\n")
@@ -62,7 +96,14 @@ export default function ExplorerOverlay({
                     </code>
                   ))}
               </pre>
-              <button onClick={split}>Open in Split Editor</button>
+              <div className="overlay-actions">
+                <button className="primary-action" onClick={split}>Open in Split Editor</button>
+                {!node.nodeType && startReplay && (
+                  <button onClick={() => startReplay(node.id)}>Trace</button>
+                )}
+                <button onClick={() => switchMode("Blast Radius")}>Blast</button>
+                <button onClick={() => switchMode("Ask AI")}>Ask AI</button>
+              </div>
             </>
           ) : mode === "Blast Radius" ? (
             <p>
@@ -87,6 +128,10 @@ export default function ExplorerOverlay({
           )}
         </>
       )}
+      {["Blast Radius","Detective","Ask AI"].includes(mode) &&
+        <button className="open-analyzer" onClick={()=>openPanel({
+          "Blast Radius":"Impact Analysis", Detective:"Code Detective", "Ask AI":"AI Assistant"
+        }[mode])}>{mode==="Ask AI"?"Open AI Assistant":"Open Full Analyzer"}</button>}
     </aside>
   );
 }

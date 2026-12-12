@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useGraph } from "../context/GraphContext";
+import { useGraph } from "../context/useGraph";
 
 import VisualExecutionReplay from "./VisualExecutionReplay";
 

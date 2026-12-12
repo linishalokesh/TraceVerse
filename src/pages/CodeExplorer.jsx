@@ -1,12 +1,14 @@
-import {useGraphPlayback} from "./useGraphPlayback";
+import { isCallable } from "../utils/symbols";
+import { selectTour } from "../utils/selectTour";
+import {useAutoTour, useGraphPlayback} from "./useGraphPlayback";
 import StudioGraph from "./StudioGraph";
 import ExplorerOverlay from "./ExplorerOverlay";
 import { analyzeImpact } from "../utils/impactAnalyzer";
 import { analyzeCodeIssues } from "../utils/detectiveAnalyzer";
-import { useGraph } from "../context/GraphContext";
+import { useGraph } from "../context/useGraph";
 import { useState, useEffect, useRef, useMemo } from "react";
 import {
-  Code2,
+  Code2, Radar, Bug, MessageCircle,
   Network,
   Search,
   FileCode2,
@@ -17,15 +19,17 @@ import {
   Activity,
   Scan,
   Braces,
-  Eye,
+
   ArrowUpRight,
   Sparkles,
+  Play,
+  Pause,
 } from "lucide-react";
 import "./CodeExplorer.css";
 
-export default function CodeExplorer() {
+export default function CodeExplorer({ openPanel, blocked }) {
   const {
-    graphData: g,
+    graphData: g, ensureSource,
     activeFile,
     activeLine = 1,
     selectedNodeId,
@@ -33,54 +37,71 @@ export default function CodeExplorer() {
   } = useGraph();
   const file = activeFile && Object.hasOwn(g.files, activeFile) ? activeFile : Object.keys(g.files)[0],
     sourceCode = (g.files[file] || "").split(/\r?\n/);
-  const ids = new Set(g.nodes.map((n) => n.id));
-  const edges = g.edges
-    .filter((e) => !e.uncertain && ids.has(e.source) && ids.has(e.target))
-    .map((e) => [e.source, e.target]);
-  const nodes = g.nodes.map((n, i) => ({
-    ...n,
-    x: i % 2 ? 72 : 26,
-    y:
-      12 +
-      (Math.floor(i / 2) * 75) / Math.max(1, Math.ceil(g.nodes.length / 2) - 1),
-    lines: n.start_line + "–" + n.end_line,
-    desc: n.file,
-    type: n.kind.toUpperCase(),
-    color: "violet",
-    calls: edges.filter(([from]) => from === n.id).map(([, to]) => to),
-  }));
-  const current = nodes.find(
+  useEffect(() => { void ensureSource(file); }, [ensureSource, file]);
+  const {nodes,edges} = useMemo(()=>{
+    const calls = new Map(g.nodes.map(n=>[n.id,[]]));
+    const edges = [];
+    for (const {source,target,uncertain} of g.edges) {
+      if (uncertain || !calls.has(source) || !calls.has(target)) continue;
+      calls.get(source).push(target);
+      edges.push([source,target]);
+    }
+    const nodes = g.nodes.map(n=>({
+      ...n, lines:n.start_line+"–"+n.end_line, desc:n.file,
+      type:n.kind.toUpperCase(), calls:calls.get(n.id)
+    }));
+    return {nodes,edges};
+  },[g.nodes,g.edges]);
+  const baseCurrent = nodes.find(
     (n) => n.id === selectedNodeId && n.file === file,
   ) ||
-    nodes.find(
+    nodes.filter(n=>n.file===file).sort((a,b)=>(a.end_line-a.start_line)-(b.end_line-b.start_line)).find(
       (n) =>
         n.file === file &&
         activeLine >= n.start_line &&
         activeLine <= n.end_line,
     ) || { calls: [], label: "No symbol", lines: "—", type: "—" };
+  const [split, setSplit] = useState(false);
+  const [mode, setMode] = useState(activeFile && baseCurrent.id ? "Source" : "");
+  const [modules, setModules] = useState(!nodes.length);
+  const [stage, setStage] = useState(0);
+  const replay=useGraphPlayback(g,mode==="Replay",navigateToLocation,stage===2,blocked);
+  const current = (mode === "Replay" && replay.step && nodes.find((n) => n.id === replay.step.node)) || baseCurrent;
   const selected = current.id;
-  const [split, setSplit] = useState(
-    true,
-  );
-  const [mode, setMode] = useState("");
-  const replay=useGraphPlayback(g,mode==="Replay",navigateToLocation);
-  function playGraph(){if(mode==="Replay")replay.toggle();else{setSearch("");replay.start(selected);setMode("Replay")}}
-  const impact = analyzeImpact(g, selected);
+  function playGraph(){setModules(false);if(mode==="Replay")replay.toggle();else{setSearch("");replay.start(selected);setMode("Replay")}}
+  const impact = useMemo(()=>analyzeImpact(g,selected),[g,selected]);
+  const scanning = stage > 0 || mode === "Detective";
   const findings = useMemo(
     () =>
-      mode === "Detective"
+      scanning
         ? Object.entries(g.files).flatMap(([f, s]) =>
             analyzeCodeIssues(f, s, g),
           )
         : [],
-    [g, mode],
+    [g, scanning],
   );
+  const plan = useMemo(() => selectTour(g, findings), [g, findings]);
+  const tour = useAutoTour(plan, replay, navigateToLocation, setMode, stage, setStage);
+  const banner = useRef(null);
+  const touring = stage > 0;
+  useEffect(() => {
+    if (touring) banner.current?.closest(".studio-stage")?.scrollIntoView({block:"center"});
+  }, [touring]);
+  const titles = ["Entry Point", "Critical Flow Playback", "Highest Impact Symbol", "Code Risk Check"];
+  const summaries = [
+    plan.entry?.label + " starts the trace in " + plan.entry?.file + ".",
+    replay.explanation || "Following resolved calls.",
+    plan.impact?.label + " connects " + impact.upstream.length + " upstream and " + impact.downstream.length + " downstream symbols.",
+    plan.finding ? plan.finding.title + " · " + plan.finding.file + ":" + plan.finding.line :
+      "0 static issues found" + (Object.values(g.files).some(s=>typeof s !== "string") ? " in loaded files" : "")
+  ];
   const issuesFor = (n) =>
     findings.filter(
       (i) =>
         i.file === n.file && i.line >= n.start_line && i.line <= n.end_line,
     );
   function jump(f, l, id) {
+    setModules(!nodes.length);
     navigateToLocation(f, l, id);
     setMode("Source");
   }
@@ -97,9 +118,12 @@ export default function CodeExplorer() {
     (n.label + " " + n.file).toLowerCase().includes(search.trim().toLowerCase()),
   );
 
+  const visibleFiles = new Set(visibleNodes.map(n=>n.file));
+  const moduleFiles = Object.keys(g.files).filter(f =>
+    !search || f.toLowerCase().includes(search.trim().toLowerCase()) || visibleFiles.has(f)
+  );
   const selectNode = (node) => {
     navigateToLocation(node.file, node.start_line, node.id);
-    setSplit(true);
   };
 
   return (
@@ -111,7 +135,7 @@ export default function CodeExplorer() {
             TRACEVERSE / CODE INTELLIGENCE
           </div>
           <h1>
-            Code <span>Explorer.</span>
+            Studio<span>.</span>
           </h1>
           <p>
             See the structure behind every function. Explore how your code
@@ -136,7 +160,7 @@ export default function CodeExplorer() {
           </div>
           <div>
             <span>FUNCTIONS</span>
-            <strong>{nodes.filter(n => ["function", "procedure"].includes(n.kind)).length}</strong>
+            <strong>{nodes.filter(isCallable).length}</strong>
           </div>
         </div>
         <div className="explorer-stat">
@@ -178,7 +202,7 @@ export default function CodeExplorer() {
           <select
             aria-label="Explorer file"
             value={file}
-            onChange={(e) => { navigateToLocation(e.target.value, 1); setSplit(true); }}
+            onChange={(e) => { jump(e.target.value, 1); setSplit(true); }}
           >
             {Object.keys(g.files).map((f) => (
               <option key={f}>{f}</option>
@@ -208,13 +232,20 @@ export default function CodeExplorer() {
             {m}
           </button>
         ))}
+        <span className="tab-divider" />
+        {["Function Graph","Module Map"].map((label,i) => (
+          <button key={label} disabled={!i && !nodes.length} aria-pressed={modules===Boolean(i)}
+            onClick={()=>{setModules(Boolean(i));setMode("");setSearch("")}}>{label}</button>
+        ))}
       </div>
+      {!nodes.length && <p role="status">No symbols were detected. Showing the file map instead. Open Split View to inspect source.</p>}
       <div
         className="explorer-workspace"
         style={split ? undefined : { gridTemplateColumns: "1fr" }}
       >
         {split && (
           <section className="code-panel">
+            {typeof g.files[file] !== "string" && <p>Source pending or unavailable.</p>}
             <div className="panel-title">
               <div>
                 <Code2 size={16} />
@@ -261,7 +292,7 @@ export default function CodeExplorer() {
                       key={i}
                       className={`code-line ${highlighted ? "selected-code-line" : ""} ${activeLine === lineNumber ? "active-code-line" : ""}`}
                       ref={activeLine === lineNumber ? lineRef : null}
-                      onClick={() => navigateToLocation(file, lineNumber)}
+                      onClick={() => jump(file, lineNumber)}
                     >
                       <span className="line-number">
                         {String(lineNumber).padStart(2, "0")}
@@ -308,12 +339,29 @@ export default function CodeExplorer() {
               />
               <span>/</span>
             </div>
-            <button className="replay-launch" disabled={!replay.entries.length} onClick={playGraph}>{replay.playing?"Pause":"Play Graph"}</button><div className="graph-toolbar-icon">
-              <Eye size={14} />
-            </div>
+            <button
+              className="replay-launch"
+              aria-label={replay.playing ? "Pause" : "Play Graph"}
+              title={replay.playing ? "Pause" : "Play Graph"}
+              disabled={!replay.entries.length}
+              onClick={playGraph}
+            >
+              {replay.playing ? (
+                <Pause size={14} fill="currentColor" />
+              ) : (
+                <Play size={14} fill="currentColor" />
+              )}
+            </button>
+            <button className="tour-launch" aria-label="Auto-Tour" disabled={!plan.entry || !!stage}
+              onClick={()=>{
+                setModules(false);
+                setSearch("");
+                tour.advance();
+              }}><Sparkles size={14}/> Auto-Tour</button>
           </div>
 
           <StudioGraph
+            blast={mode==="Blast Radius"} modules={modules} files={moduleFiles}
             nodes={mode==="Replay"?nodes:visibleNodes}
             traversedEdges={mode==="Replay"?replay.edges:undefined}
             edges={g.edges}
@@ -333,33 +381,53 @@ export default function CodeExplorer() {
                   pulse: mode==="Replay"?replay.visited.has(n.id):
                     mode === "Blast Radius" &&
                     (n.id === selected || impact.affected.includes(n.id)),
-                  badge: mode==="Replay"&&replay.step?.node===n.id?replay.step.event:issuesFor(n)[0]?.type,
+                  badge: mode==="Replay"&&replay.step?.node===n.id?replay.step.event:mode==="Detective"?issuesFor(n)[0]?.type:undefined,
                 },
               ]),
             )}
           >
+            {!!stage && <section className="tour-banner" ref={banner}>
+              <div aria-live="polite"><strong>Stage {stage}/4 · {titles[stage-1]}</strong>
+                <span>{summaries[stage-1]}</span></div>
+              <button onClick={tour.advance}>{stage===4?"Finish":"Next"}</button>
+              <button onClick={tour.stop}>Stop Tour</button>
+              <progress value={stage} max="4" />
+            </section>}
             <nav className="studio-dock">
-              {["Source", "Blast Radius", "Detective", "Ask AI","Replay"].map((m) => (
+              {[["Source",Code2],["Blast Radius",Radar],["Detective",Bug],["Ask AI",MessageCircle],["Replay",Activity]].map(([m,Icon]) => (
                 <button
-                  key={m}
+                  key={m} aria-label={m} title={m}
+                  disabled={m==="Replay" && !replay.entries.length}
                   aria-pressed={m === mode}
                   onClick={() => {
                     if(m==="Replay"){playGraph();return}
-                    if (!selected && nodes.length) selectNode(nodes[0]);
+                    if (!nodes.length) {
+                      if (m==="Source") setSplit(true);
+                      else openPanel({"Ask AI":"AI Assistant","Detective":"Code Detective","Blast Radius":"Impact Analysis"}[m]);
+                      return;
+                    }
+                    setModules(false);
+                    if (!selected) selectNode(nodes.find(n=>n.file===file) || nodes[0]);
                     setMode(m);
                   }}
                 >
-                  {m}
+                  <Icon size={15}/><span>{m}</span>
                 </button>
               ))}
             </nav>
-            <ExplorerOverlay replay={replay}
+            <ExplorerOverlay replay={replay} openPanel={openPanel}
               mode={mode}
               node={current}
               g={g}
               impact={impact}
               issues={issuesFor(current)}
               switchMode={setMode}
+              startReplay={(id) => {
+                setModules(false);
+                setSearch("");
+                replay.start(id);
+                setMode("Replay");
+              }}
               split={async () => {
                 if (document.fullscreenElement) await document.exitFullscreen();
                 setSplit(true);
@@ -429,7 +497,7 @@ export default function CodeExplorer() {
                         <button
                           key={id}
                           className="connection-button"
-                          onClick={() => selectNode(target)}
+                          onClick={() => jump(target.file,target.start_line,target.id)}
                         >
                           <ArrowRight size={11} />
                           {target.label}

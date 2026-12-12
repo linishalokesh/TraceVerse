@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useGraph } from "../context/GraphContext";
+import { useGraph } from "../context/useGraph";
 
 import BlastRadiusSimulator from "./BlastRadiusSimulator";
 import DependencyAnalysis from "./DependencyAnalysis";

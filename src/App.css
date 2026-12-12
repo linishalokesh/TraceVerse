@@ -50,3 +50,49 @@
 .sidebar .nav-group .nav-item.active>svg{color:var(--accent)}
 .sidebar .nav-group .nav-item:hover .nav-item-index,.sidebar .nav-group .nav-item.active .nav-item-index{opacity:1}
 @media(max-width:760px){.sidebar .nav-container{padding:0}.sidebar .nav-heading{display:none}.sidebar .nav-group .nav-item{width:100%;margin:0;padding:10px 0;justify-content:center;border-left:0}.sidebar .nav-group .nav-item.active:before{left:0}.sidebar .nav-item-index{display:none}}
+
+.saved-repositories {margin-bottom: 28px; border-bottom: 1px solid var(--line); padding-bottom: 18px;}
+.saved-repositories form,.saved-repositories > div {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0;}
+.saved-repositories input,.saved-repositories button {padding:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:5px;}
+.saved-repositories input,.saved-repositories > div button:first-child {flex:1; min-width:0; overflow-wrap:anywhere; text-align:left;}
+.saved-repositories button {cursor:pointer;}
+.saved-repositories button:disabled {opacity:.6;cursor:default;}
+.saved-repositories button:hover {border-color:var(--amber);}
+.saved-repositories small {display:block; margin-top:4px; color:var(--muted);}
+
+.top-actions,.top-tool,.dialog-bar,.tour-launch,.tour-banner {display:flex;align-items:center;gap:10px}
+.top-tool,.tour-launch {padding:9px 12px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font:500 13px var(--display);cursor:pointer}
+.top-tool:hover,.tour-launch:hover,.studio-stage .open-analyzer:hover {border-color:var(--accent);color:var(--accent)}
+.top-tool[aria-label=Settings] {padding:9px}
+.workspace-dialog {margin:auto;padding:0;width:min(1380px,94vw);max-height:92dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:0 30px 90px #0008}
+.workspace-dialog::backdrop {background:#070709b8;backdrop-filter:blur(4px)}
+.dialog-bar {position:sticky;top:0;z-index:20;justify-content:space-between;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);font-size:14px}
+.workspace-dialog[aria-label=Settings] {width:min(460px,92vw)}
+.settings-list {margin:0;padding:4px 22px 24px}
+.settings-list dt {color:var(--muted);font:12px var(--mono);margin:20px 0 6px}
+.settings-list dd {margin:0;font-size:14px;line-height:1.65}
+.overview-page .fingerprint-page {padding:32px 0;margin:32px 0 0;border-top:1px solid var(--line)}
+.fingerprint-panel select {max-width:100%;margin:8px;padding:6px;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+@media(max-width:600px){.breadcrumb>span,.breadcrumb>svg{display:none}.topbar{gap:4px;padding:0 8px}}
+
+.topbar {position:sticky;top:0;z-index:12}
+.studio-stage {scroll-margin-top:60px}
+
+.ingest-heading,.saved-repositories .ingest-fields,.saved-repositories .fixture-pills {display:flex;align-items:center;gap:12px}
+.ingest-heading {justify-content:space-between;flex-wrap:wrap;margin-bottom:22px}
+.ingest-heading h1 {margin:8px 0 0;font-size:clamp(26px,3vw,40px);letter-spacing:-.045em}
+.backend-badge {font:11px var(--mono);color:#fbbf24;border:1px solid currentColor;border-radius:20px;padding:6px 11px}
+.backend-badge[data-online=true] {color:#34d399;background:#34d39909;border-color:#34d39944}
+.backend-badge:before {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;margin-right:8px}
+.ingest-fields form {flex:1 1 360px;margin:0;font-size:12px}
+.saved-repositories .ingest-fields input {min-width:155px;background:var(--paper)}
+.saved-repositories .upload-panel {padding:22px;border-color:#585058;background:linear-gradient(110deg,#201b20,#16171c)}
+.saved-repositories .upload-panel.dragging {border-color:var(--accent)}
+.saved-repositories .upload-panel .repo-tools {flex-basis:auto;border:none;padding:0}
+.saved-repositories .upload-panel button {font-size:12px}
+.saved-repositories .upload-panel .upload-button {display:flex;align-items:center;gap:8px;background:var(--accent);color:#111}
+.saved-repositories .fixture-pills {flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;font:11px var(--mono);gap:7px;color:var(--muted);margin:12px 0 26px}
+.saved-repositories .fixture-pills button {flex:none!important;color:#c9c9d1;padding:5px 10px;border-radius:16px;font:11px var(--display)}
+.saved-repositories h2 {font-size:17px;letter-spacing:-.02em}
+.saved-repositories>p {font-size:13px;color:var(--muted)}
+.saved-repositories>div:not([class]) {font-size:12px}

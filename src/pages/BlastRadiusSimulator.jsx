@@ -29,7 +29,7 @@ import {
   generateImpactTimeline
 } from "../utils/graphAnalysis";
 
-import { useGraph } from "../context/GraphContext";
+import { useGraph } from "../context/useGraph";
 
 import "@xyflow/react/dist/style.css";
 import "./ImpactAnalysis.css";
@@ -50,7 +50,7 @@ function isValidSymbol(node) {
   return (
     Boolean(node.file) &&
     !node.nodeType &&
-    ["module", "function", "method", "class"].includes(
+    ["module", "function", "method", "procedure", "class"].includes(
       node.type || node.kind
     )
   );
@@ -310,6 +310,7 @@ export default function BlastRadiusSimulator({
 
   const {
     navigateToLocation,
+    selectedNodeId,
     isMock
   } = useGraph();
 
@@ -385,7 +386,7 @@ export default function BlastRadiusSimulator({
 
   const [selectedId, setSelectedId] =
     useState(
-      analysisGraph.nodes[0]?.id || ""
+      nodeMap.has(selectedNodeId) ? selectedNodeId : analysisGraph.nodes[0]?.id || ""
     );
 
   const [analysis, setAnalysis] =
@@ -410,26 +411,7 @@ export default function BlastRadiusSimulator({
     nodeMap.has(selectedId);
 
   // ====================================================
-  // RESET ON REPOSITORY CHANGE
-  // ====================================================
 
-  useEffect(() => {
-
-    setSelectedId(
-      analysisGraph.nodes[0]?.id || ""
-    );
-
-    setAnalysis(null);
-
-    setCurrentDepth(0);
-
-    setIsPlaying(false);
-
-    setInspectedId(null);
-
-    setRunId((id) => id + 1);
-
-  }, [analysisGraph]);
 
   // ====================================================
   // GRAPH AND TIMELINE
@@ -485,12 +467,12 @@ export default function BlastRadiusSimulator({
     }
 
     if (currentDepth >= analysis.maxDepth) {
-      setIsPlaying(false);
       return;
     }
 
     const timer = setTimeout(() => {
 
+      if (currentDepth + 1 >= analysis.maxDepth) setIsPlaying(false);
       setCurrentDepth(
         (depth) => depth + 1
       );
@@ -1193,7 +1175,7 @@ export default function BlastRadiusSimulator({
 
                 <FileCode size={16} />
 
-                Open in Code Explorer
+                Open in Studio
 
               </button>
 

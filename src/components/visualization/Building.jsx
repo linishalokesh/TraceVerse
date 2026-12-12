@@ -1,12 +1,9 @@
+import CityLabel from "./CityLabel";
 import { useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Edges, Html } from "@react-three/drei";
+import { Edges } from "@react-three/drei";
 
-export function getComplexityColor(complexity) {
-  if (complexity <= 5) return "#22c55e";
-  if (complexity <= 10) return "#f59e0b";
-  return "#ef4444";
-}
+import { getComplexityColor } from "./complexityColor";
 
 export default function Building({
   node,
@@ -165,24 +162,8 @@ export default function Building({
       )}
 
       {/* Building information */}
-      <Html
-        position={[0, height + 0.85, 0]}
-        center
-        distanceFactor={18}
-        style={{ pointerEvents: "none" }}
-      >
-        <div className="city-building-label">
-          {node.label}
-        </div>
-
-        {(hovered || selected) && (
-          <div className="city-building-tooltip">
-            <strong>{node.label}</strong>
-            <span>{node.loc} lines of code</span>
-            <span>Complexity: {node.complexity}</span>
-          </div>
-        )}
-      </Html>
+      <CityLabel position={[0, height + 0.85, 0]} distanceFactor={18}
+        text={node.label} details={node} showDetails={hovered || selected} />
 
     </group>
   );

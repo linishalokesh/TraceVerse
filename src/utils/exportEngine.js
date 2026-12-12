@@ -1,3 +1,4 @@
+import { isCallable } from "./symbols";
 import { generateReplay } from "./replayEngine";
 import { analyzeImpact } from "./impactAnalyzer";
 const escape = (value) =>
@@ -98,7 +99,7 @@ const g=JSON.parse(document.querySelector('#graph').textContent),view=document.q
 function zoom(f){scale=Math.max(.2,Math.min(5,scale*f));svg.style.width=svg.width.baseVal.value*scale+'px';svg.style.height=svg.height.baseVal.value*scale+'px'}
 plus.onclick=()=>zoom(1.25);minus.onclick=()=>zoom(.8);view.onpointerdown=e=>{drag=[e.clientX,e.clientY,view.scrollLeft,view.scrollTop]};window.onpointerup=()=>drag=null;view.onpointermove=e=>{if(drag){view.scrollLeft=drag[2]+drag[0]-e.clientX;view.scrollTop=drag[3]+drag[1]-e.clientY}};
 search.oninput=()=>cards.forEach(c=>c.style.opacity=c.textContent.toLowerCase().includes(search.value.toLowerCase())?'1':'.2');
-cards.forEach(c=>c.onclick=()=>{const n=g.nodes.find(n=>n.id===c.dataset.id),ids=new Set([n.id]);g.edges.filter(e=>!e.uncertain&&(e.source===n.id||e.target===n.id)).forEach(e=>{ids.add(e.source);ids.add(e.target)});cards.forEach(el=>el.style.opacity=ids.has(el.dataset.id)?'1':'.2');details.textContent=n.file+':'+n.start_line+'–'+n.end_line+'\\n'+g.files[n.file].split('\\n').slice(n.start_line-1,n.end_line).join('\\n')})
+cards.forEach(c=>c.onclick=()=>{const n=g.nodes.find(n=>n.id===c.dataset.id),ids=new Set([n.id]);g.edges.filter(e=>!e.uncertain&&(e.source===n.id||e.target===n.id)).forEach(e=>{ids.add(e.source);ids.add(e.target)});cards.forEach(el=>el.style.opacity=ids.has(el.dataset.id)?'1':'.2');details.textContent=n.file+':'+n.start_line+'–'+n.end_line+'\\n'+(g.files[n.file]||'').split('\\n').slice(n.start_line-1,n.end_line).join('\\n')})
 </script>`;
 }
 export function generateReportContent({
@@ -111,7 +112,7 @@ export function generateReportContent({
     project: g.project.name,
     reportType,
     files: Object.keys(g.files).length,
-    functions: g.nodes.filter((n) => n.kind === "function").length,
+    functions: g.nodes.filter(isCallable).length,
     edges: g.edges.length,
     complexity: g.nodes.map((n) => ({
       symbol: n.label,
