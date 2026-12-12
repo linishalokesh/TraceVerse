@@ -1,353 +1,836 @@
+import { useState, useEffect, useMemo } from "react";
 
-import { useState, useEffect } from "react";
 import {
-  Play, Pause, SkipForward, RotateCcw, Zap,
-  Activity, GitBranch, CheckCircle2, Circle,
-  Code2, Terminal, Gauge, Clock3
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  MarkerType,
+  Handle,
+  Position
+} from "@xyflow/react";
+
+import {
+  Play,
+  Pause,
+  SkipForward,
+  SkipBack,
+  RotateCcw,
+  Activity,
+  Terminal,
+  GitBranch,
+  Clock,
+  FileCode,
+  AlertTriangle,
+  CheckCircle,
+  Zap
 } from "lucide-react";
+
+import {
+  generateExecutionTrace,
+  getExecutionState,
+  getExecutionMetrics
+} from "../utils/executionEngine";
+
+import mockGraph from "../data/mockGraph.json";
+
+import "@xyflow/react/dist/style.css";
 import "./LiveReplay.css";
 
-const steps = [
-  { line: 1, fn: "get_user()", message: "Execution started. Calling get_user().", type: "start", path: "get_user" },
-  { line: 2, fn: "find_user()", message: "Looking up user in the database.", type: "call", path: "find_user" },
-  { line: 3, fn: "if user:", message: "Checking whether the user exists.", type: "condition", path: "get_user" },
-  { line: 4, fn: "process_user()", message: "Condition TRUE. Processing user data.", type: "success", path: "process_user" },
-  { line: 12, fn: "validate_user()", message: "Validating user account status.", type: "call", path: "validate_user" },
-  { line: 16, fn: "return user.is_active", message: "User validation completed.", type: "success", path: "validate_user" },
-  { line: 13, fn: "format_response()", message: "Formatting the final response.", type: "call", path: "format_response" },
-  { line: 19, fn: "return response", message: "Execution completed successfully.", type: "complete", path: "format_response" },
-];
 
-const code = [
-  "def get_user(user_id):",
-  "    user = find_user(user_id)",
-  "    if user:",
-  "        return process_user(user)",
-  "    else:",
-  '        return "User not found"',
-  "",
-  "def find_user(user_id):",
-  "    return database.query(user_id)",
-  "",
-  "def process_user(user):",
-  "    details = validate_user(user)",
-  "    return format_response(details)",
-  "",
-  "def validate_user(user):",
-  "    return user.is_active",
-  "",
-  "def format_response(details):",
-  '    return {"status": "success"}',
-];
+const COLORS = {
+  pending: "#475569",
+  active: "#38bdf8",
+  completed: "#22c55e",
+  failed: "#ef4444",
+  visited: "#a78bfa"
+};
 
-export default function LiveReplay() {
-  const [current, setCurrent] = useState(-1);
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState("1x");
 
-  useEffect(() => {
-    if (!playing) return;
+function ExecutionNode({ data }) {
+  return (
+    <div
+      className={`replay-node replay-node-${data.status}`}
+      style={{
+        "--replay-node-color": COLORS[data.status]
+      }}
+    >
+      <Handle
+        type="target"
+        position={Position.Left}
+      />
 
-    const timer = setInterval(() => {
-      setCurrent(previous => {
-        if (previous >= steps.length - 1) {
-          return previous;
-        }
-        return previous + 1;
-      });
-    }, speed === "2x" ? 650 : speed === "0.5x" ? 1800 : 1200);
+      <div className="replay-node-header">
+        <FileCode size={16} />
+        <span>{data.folder}</span>
+      </div>
 
-    return () => clearInterval(timer);
-  }, [playing, speed]);
+      <strong>{data.label}</strong>
 
-  useEffect(() => {
-    if (current === steps.length - 1) {
-      setPlaying(false);
+      <div className="replay-node-info">
+        <span>{data.loc} LOC</span>
+        <span>CX {data.complexity}</span>
+      </div>
+
+      <div className="replay-node-status">
+        <i />
+        {data.status.toUpperCase()}
+      </div>
+
+      <Handle
+        type="source"
+        position={Position.Right}
+      />
+    </div>
+  );
+}
+
+
+const nodeTypes = {
+  executionNode: ExecutionNode
+};
+
+
+function createNodes(graph, executionState) {
+  return graph.nodes.map((node, index) => {
+    let status = "pending";
+
+    if (executionState.visitedNodes.has(node.id)) {
+      status = "visited";
     }
-  }, [current]);
 
-  const reset = () => {
-    setPlaying(false);
-    setCurrent(-1);
-  };
-
-  const next = () => {
-    setPlaying(false);
-    setCurrent(previous => Math.min(previous + 1, steps.length - 1));
-  };
-
-  const run = () => {
-    if (current >= steps.length - 1) {
-      setCurrent(-1);
+    if (executionState.completedNodes.has(node.id)) {
+      status = "completed";
     }
-    setPlaying(true);
-  };
 
-  const activeStep = steps[current];
-  const completed = current === steps.length - 1;
-  const progress = current < 0 ? 0 : ((current + 1) / steps.length) * 100;
+    if (executionState.activeNode === node.id) {
+      status = "active";
+    }
+
+    if (executionState.failedNodes.has(node.id)) {
+      status = "failed";
+    }
+
+    return {
+      id: node.id,
+      type: "executionNode",
+
+      position: {
+        x: (index % 3) * 280,
+        y: Math.floor(index / 3) * 185
+      },
+
+      data: {
+        ...node,
+        status
+      },
+
+      draggable: false
+    };
+  });
+}
+
+
+function createEdges(graph, executionState) {
+  return graph.edges.map((edge) => {
+    const active =
+      executionState.activeEdge === edge.id;
+
+    const traversed =
+      executionState.traversedEdges.has(edge.id);
+
+    const color = active
+      ? "#38bdf8"
+      : traversed
+        ? "#22c55e"
+        : "#334155";
+
+    return {
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      type: "smoothstep",
+      animated: active,
+
+      style: {
+        stroke: color,
+        strokeWidth: active ? 3 : 1.5,
+        opacity: traversed || active ? 1 : 0.45
+      },
+
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color
+      }
+    };
+  });
+}
+
+
+export default function LiveReplay({
+  graph = mockGraph
+}) {
+  const [startId, setStartId] = useState(
+    graph.nodes[0]?.id || ""
+  );
+
+  const [scenario, setScenario] =
+    useState("success");
+
+  const [events, setEvents] =
+    useState([]);
+
+  const [currentStep, setCurrentStep] =
+    useState(-1);
+
+  const [isPlaying, setIsPlaying] =
+    useState(false);
+
+  const [speed, setSpeed] =
+    useState(1);
+
+  const [inspectedId, setInspectedId] =
+    useState(null);
+
+
+  const executionState = useMemo(
+    () => getExecutionState(events, currentStep),
+    [events, currentStep]
+  );
+
+
+  const metrics = useMemo(
+    () => getExecutionMetrics(
+      executionState.visibleEvents
+    ),
+    [executionState]
+  );
+
+
+  const nodes = useMemo(
+    () => createNodes(graph, executionState),
+    [graph, executionState]
+  );
+
+
+  const edges = useMemo(
+    () => createEdges(graph, executionState),
+    [graph, executionState]
+  );
+
+
+  const currentEvent =
+    executionState.currentEvent;
+
+
+  const inspectedNode = graph.nodes.find(
+    (node) =>
+      node.id === (
+        inspectedId ||
+        executionState.activeNode
+      )
+  );
+
+
+  const progress = events.length
+    ? Math.round(
+        ((currentStep + 1) / events.length) * 100
+      )
+    : 0;
+
+
+  const finished =
+    events.length > 0 &&
+    currentStep === events.length - 1;
+
+
+  // Automatic execution playback
+  useEffect(() => {
+    if (!isPlaying || !events.length) return;
+
+    if (currentStep >= events.length - 1) {
+      setIsPlaying(false);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCurrentStep((step) => step + 1);
+    }, 650 / speed);
+
+    return () => clearTimeout(timer);
+
+  }, [
+    isPlaying,
+    currentStep,
+    events,
+    speed
+  ]);
+
+
+  function startExecution() {
+    const trace = generateExecutionTrace(
+      graph,
+      startId,
+      scenario
+    );
+
+    setEvents(trace);
+    setCurrentStep(trace.length ? 0 : -1);
+    setInspectedId(null);
+    setIsPlaying(trace.length > 0);
+  }
+
+
+  function togglePlayback() {
+    if (!events.length) {
+      startExecution();
+      return;
+    }
+
+    if (finished) {
+      setCurrentStep(0);
+      setIsPlaying(true);
+      return;
+    }
+
+    setIsPlaying((playing) => !playing);
+  }
+
+
+  function resetExecution() {
+    setIsPlaying(false);
+    setEvents([]);
+    setCurrentStep(-1);
+    setInspectedId(null);
+  }
+
+
+  function stepForward() {
+    setIsPlaying(false);
+
+    setCurrentStep((step) =>
+      Math.min(step + 1, events.length - 1)
+    );
+  }
+
+
+  function stepBackward() {
+    setIsPlaying(false);
+
+    setCurrentStep((step) =>
+      Math.max(step - 1, 0)
+    );
+  }
+
 
   return (
     <div className="replay-page">
 
+      {/* Header */}
+
       <header className="replay-heading">
         <div>
-          <div className="replay-eyebrow">
-            <Activity size={13} />
-            EXECUTION INTELLIGENCE / WORKSPACE
-          </div>
-          <h1>Live Execution Replay<span>.</span></h1>
-          <p>Follow the execution path, one instruction at a time.</p>
+          <span className="replay-eyebrow">
+            TRACEVERSE / EXECUTION INTELLIGENCE
+          </span>
+
+          <h1>Live Execution Replay</h1>
+
+          <p>
+            Visualize simulated execution paths,
+            dependency calls, conditional branches
+            and failure propagation.
+          </p>
         </div>
 
-        <div className="replay-status">
-          <span className={playing ? "playing-dot" : "idle-dot"} />
-          {playing ? "EXECUTING" : completed ? "COMPLETED" : current >= 0 ? "PAUSED" : "READY"}
-        </div>
+        <span className="replay-badge">
+          <i />
+          SIMULATION MODE
+        </span>
       </header>
 
-      <section className="replay-toolbar">
-        <div className="replay-buttons">
-          <button
-            className="replay-play"
-            onClick={run}
-            disabled={playing}
+
+      {/* Statistics */}
+
+      <div className="replay-stats">
+
+        <div className="replay-stat">
+          <Activity size={20} />
+          <span>EXECUTION EVENTS</span>
+          <strong>{metrics.totalEvents}</strong>
+        </div>
+
+        <div className="replay-stat">
+          <FileCode size={20} />
+          <span>MODULES EXECUTED</span>
+          <strong>{metrics.modulesExecuted}</strong>
+        </div>
+
+        <div className="replay-stat">
+          <GitBranch size={20} />
+          <span>DEPENDENCY CALLS</span>
+          <strong>{metrics.functionCalls}</strong>
+        </div>
+
+        <div className="replay-stat">
+          <AlertTriangle size={20} />
+          <span>ERROR EVENTS</span>
+          <strong
+            style={{
+              color: metrics.errors
+                ? "#ef4444"
+                : "#22c55e"
+            }}
           >
-            <Play size={14} fill="currentColor" />
-            Run execution
-          </button>
-
-          <button
-            className="replay-control-btn"
-            onClick={() => setPlaying(false)}
-            disabled={!playing}
-          >
-            <Pause size={14} />
-            Pause
-          </button>
-
-          <button
-            className="replay-control-btn"
-            onClick={next}
-            disabled={completed || playing}
-          >
-            <SkipForward size={14} />
-            Step
-          </button>
-
-          <button className="replay-control-btn" onClick={reset}>
-            <RotateCcw size={14} />
-            Reset
-          </button>
+            {metrics.errors}
+          </strong>
         </div>
 
-        <div className="speed-control">
-          <span>PLAYBACK SPEED</span>
-          {["0.5x", "1x", "2x"].map(value => (
-            <button
-              key={value}
-              className={speed === value ? "speed-active" : ""}
-              onClick={() => setSpeed(value)}
-            >
-              {value}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="replay-progress">
-        <div className="progress-info">
-          <div>
-            <span className="replay-section-label">EXECUTION PROGRESS</span>
-            <strong>{current < 0 ? "00" : String(current + 1).padStart(2, "0")} <span>/ 08</span></strong>
-          </div>
-          <span>{Math.round(progress)}% COMPLETE</span>
-        </div>
-
-        <div className="progress-track">
-          <div
-            className="progress-fill"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-
-        <div className="progress-markers">
-          <span>ENTRY POINT</span>
-          <span>EXECUTION</span>
-          <span>RETURN</span>
-        </div>
-      </section>
-
-      <div className="replay-grid">
-
-        <section className="replay-code-panel">
-          <div className="replay-panel-title">
-            <div>
-              <Code2 size={15} />
-              <strong>Source Code</strong>
-            </div>
-            <span>main.py</span>
-          </div>
-
-          <div className="replay-file-path">
-            <span>e-commerce-api</span>
-            <span>/</span>
-            <strong>main.py</strong>
-          </div>
-
-          <div className="replay-code">
-            {code.map((line, index) => {
-              const lineNumber = index + 1;
-              const isActive = activeStep?.line === lineNumber;
-
-              return (
-                <div
-                  key={index}
-                  className={`replay-line ${isActive ? "replay-line-active" : ""}`}
-                >
-                  <span className="replay-line-number">
-                    {String(lineNumber).padStart(2, "0")}
-                  </span>
-                  <code>{line || " "}</code>
-                  {isActive && (
-                    <span className="execution-marker">
-                      <span />
-                      EXECUTING
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="replay-code-footer">
-            <span>PYTHON 3.12</span>
-            <span>UTF-8</span>
-            <span>19 LINES</span>
-          </div>
-        </section>
-
-        <section className="execution-panel">
-          <div className="replay-panel-title">
-            <div>
-              <GitBranch size={15} />
-              <strong>Execution Timeline</strong>
-            </div>
-            <span>CALL TRACE / 08 EVENTS</span>
-          </div>
-
-          <div className="execution-flow">
-            {steps.map((step, index) => {
-              const isCurrent = index === current;
-              const isDone = index < current;
-
-              return (
-                <div
-                  key={index}
-                  className={`execution-step ${isCurrent ? "step-current" : ""} ${isDone ? "step-done" : ""}`}
-                >
-                  <div className="step-connector">
-                    <div className="step-icon">
-                      {isDone ? (
-                        <CheckCircle2 size={16} />
-                      ) : isCurrent ? (
-                        <Activity size={16} />
-                      ) : (
-                        <Circle size={16} />
-                      )}
-                    </div>
-                    {index !== steps.length - 1 && (
-                      <span className="connector-line" />
-                    )}
-                  </div>
-
-                  <div className="step-content">
-                    <div className="step-top">
-                      <strong>{step.fn}</strong>
-                      <span>LN {String(step.line).padStart(2, "0")}</span>
-                    </div>
-
-                    <p>{step.message}</p>
-
-                    {isCurrent && (
-                      <span className="step-running">
-                        <span />
-                        CURRENT EXECUTION STEP
-                      </span>
-                    )}
-                    {isDone && (
-                      <span className="step-complete-label">COMPLETED</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
       </div>
 
-      <div className="replay-bottom-grid">
 
-        <section className="execution-output">
-          <div className="output-heading">
-            <Terminal size={15} />
-            <strong>Execution Console</strong>
-            <span>STDOUT</span>
+      {/* Configuration */}
+
+      <section className="replay-config">
+
+        <div className="replay-field">
+          <label>ENTRY MODULE</label>
+
+          <select
+            value={startId}
+            onChange={(event) =>
+              setStartId(event.target.value)
+            }
+          >
+            {graph.nodes.map((node) => (
+              <option
+                key={node.id}
+                value={node.id}
+              >
+                {node.file}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="replay-field">
+          <label>EXECUTION SCENARIO</label>
+
+          <select
+            value={scenario}
+            onChange={(event) =>
+              setScenario(event.target.value)
+            }
+          >
+            <option value="success">
+              Successful execution
+            </option>
+
+            <option value="auth-failure">
+              Authentication failure
+            </option>
+
+            <option value="payment-failure">
+              Payment failure
+            </option>
+          </select>
+        </div>
+
+        <button
+          className="replay-primary-button"
+          onClick={startExecution}
+          disabled={!startId}
+        >
+          <Zap size={17} />
+          Start Execution
+        </button>
+
+      </section>
+
+
+      {/* Execution workspace */}
+
+      <div className="replay-workspace">
+
+        <section className="replay-graph-panel">
+
+          <div className="replay-panel-heading">
+
+            <div>
+              <Activity size={17} />
+              EXECUTION FLOW GRAPH
+            </div>
+
+            <span
+              className={
+                isPlaying ? "replay-running" : ""
+              }
+            >
+              {isPlaying
+                ? "EXECUTING..."
+                : finished
+                  ? "FINISHED"
+                  : events.length
+                    ? "PAUSED"
+                    : "READY"}
+            </span>
+
           </div>
 
-          <div className="output-content">
-            {current < 0 ? (
-              <div className="output-muted">
-                <span>›</span> Awaiting execution input...
-              </div>
-            ) : (
-              <>
-                <div className="output-success">
-                  <span />
-                  {completed ? "PROCESS EXITED SUCCESSFULLY" : "PROCESS RUNNING"}
-                </div>
-                <p>{activeStep.message}</p>
-                {completed && (
-                  <code>{'{"status": "success"}'}</code>
-                )}
-              </>
+          <div className="replay-graph">
+
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              fitView
+              fitViewOptions={{ padding: 0.25 }}
+              minZoom={0.15}
+              maxZoom={2}
+              nodesConnectable={false}
+              onNodeClick={(_, node) =>
+                setInspectedId(node.id)
+              }
+            >
+              <Background
+                color="#334155"
+                gap={24}
+                size={1}
+              />
+
+              <Controls />
+
+              <MiniMap
+                nodeColor={(node) =>
+                  COLORS[node.data.status]
+                }
+                maskColor="rgba(0,0,0,0.5)"
+                pannable
+                zoomable
+              />
+
+            </ReactFlow>
+
+          </div>
+
+          <div className="replay-legend">
+            {Object.entries(COLORS).map(
+              ([status, color]) => (
+                <span key={status}>
+                  <i style={{ background: color }} />
+                  {status}
+                </span>
+              )
             )}
           </div>
+
         </section>
 
-        <section className="execution-metrics">
-          <div className="output-heading">
-            <Gauge size={15} />
-            <strong>Execution Snapshot</strong>
-          </div>
 
-          <div className="metric-row">
-            <div>
-              <span>Steps completed</span>
-              <strong>{Math.max(0, current + 1)} / {steps.length}</strong>
-            </div>
-            <div>
-              <span>Active function</span>
-              <strong>{activeStep?.path || "—"}</strong>
-            </div>
-          </div>
+        {/* Execution inspector */}
 
-          <div className="metric-row">
-            <div>
-              <span>Execution state</span>
-              <strong>{completed ? "Finished" : playing ? "Running" : current >= 0 ? "Paused" : "Idle"}</strong>
+        <aside className="replay-inspector">
+
+          <span className="replay-eyebrow">
+            EXECUTION INSPECTOR
+          </span>
+
+          {currentEvent ? (
+            <>
+              <div className="replay-event-card">
+
+                <span>CURRENT EVENT</span>
+
+                <h3>
+                  {currentEvent.type.toUpperCase()}
+                </h3>
+
+                <p>{currentEvent.message}</p>
+
+                <small>
+                  Event {currentStep + 1} of {events.length}
+                </small>
+
+              </div>
+
+              <div className="replay-detail">
+                <span>Call depth</span>
+                <strong>
+                  {currentEvent.depth || 0}
+                </strong>
+              </div>
+
+              <div className="replay-detail">
+                <span>Maximum depth</span>
+                <strong>{metrics.maxDepth}</strong>
+              </div>
+
+              <div className="replay-detail">
+                <span>Conditions evaluated</span>
+                <strong>{metrics.conditions}</strong>
+              </div>
+
+              {currentEvent.type === "condition" && (
+                <div
+                  className={`replay-condition ${
+                    currentEvent.condition
+                      ? "condition-true"
+                      : "condition-false"
+                  }`}
+                >
+                  CONDITION:{" "}
+                  {currentEvent.condition
+                    ? "TRUE"
+                    : "FALSE"}
+                </div>
+              )}
+
+            </>
+          ) : (
+            <div className="replay-empty">
+              <Activity size={42} />
+
+              <h3>Ready to execute</h3>
+
+              <p>
+                Select an entry module and scenario
+                to begin the execution simulation.
+              </p>
             </div>
-            <div>
-              <span>Branch outcome</span>
-              <strong>{current >= 3 ? "TRUE" : "PENDING"}</strong>
+          )}
+
+
+          {inspectedNode && (
+            <div className="replay-file">
+
+              <span className="replay-eyebrow">
+                MODULE DETAILS
+              </span>
+
+              <h3>{inspectedNode.label}</h3>
+
+              <code>{inspectedNode.file}</code>
+
+              <p>{inspectedNode.description}</p>
+
+              <div className="replay-detail">
+                <span>Lines of code</span>
+                <strong>{inspectedNode.loc}</strong>
+              </div>
+
+              <div className="replay-detail">
+                <span>Complexity</span>
+                <strong>
+                  {inspectedNode.complexity}
+                </strong>
+              </div>
+
+              {inspectedId && (
+                <button
+                  className="replay-button"
+                  onClick={() => setInspectedId(null)}
+                >
+                  Follow active module
+                </button>
+              )}
+
             </div>
-          </div>
-        </section>
+          )}
+
+        </aside>
+
       </div>
 
+
+      {/* Playback controller */}
+
+      <section className="replay-playback-panel">
+
+        <div className="replay-playback-heading">
+
+          <div>
+            <span className="replay-eyebrow">
+              TIME TRAVEL DEBUGGER
+            </span>
+
+            <h2>Execution Timeline</h2>
+          </div>
+
+          <strong>{progress}%</strong>
+
+        </div>
+
+        <div className="replay-progress">
+          <div style={{ width: `${progress}%` }} />
+        </div>
+
+        <input
+          className="replay-slider"
+          type="range"
+          min="0"
+          max={Math.max(events.length - 1, 0)}
+          value={Math.max(currentStep, 0)}
+          disabled={!events.length}
+          onChange={(event) => {
+            setIsPlaying(false);
+            setCurrentStep(
+              Number(event.target.value)
+            );
+          }}
+        />
+
+        <div className="replay-playback-controls">
+
+          <button
+            className="replay-button"
+            onClick={stepBackward}
+            disabled={currentStep <= 0}
+            title="Previous event"
+          >
+            <SkipBack size={17} />
+          </button>
+
+          <button
+            className="replay-play-button"
+            onClick={togglePlayback}
+          >
+            {isPlaying
+              ? <Pause size={20} />
+              : <Play size={20} />}
+          </button>
+
+          <button
+            className="replay-button"
+            onClick={stepForward}
+            disabled={!events.length || finished}
+            title="Next event"
+          >
+            <SkipForward size={17} />
+          </button>
+
+          <button
+            className="replay-button"
+            onClick={resetExecution}
+            title="Reset execution"
+          >
+            <RotateCcw size={17} />
+          </button>
+
+          <select
+            value={speed}
+            onChange={(event) =>
+              setSpeed(Number(event.target.value))
+            }
+          >
+            <option value={0.5}>0.5x</option>
+            <option value={1}>1x</option>
+            <option value={2}>2x</option>
+            <option value={4}>4x</option>
+          </select>
+
+          <span className="replay-step-count">
+            <Clock size={15} />
+            {Math.max(currentStep + 1, 0)}
+            {" / "}
+            {events.length} events
+          </span>
+
+        </div>
+
+      </section>
+
+
+      {/* Execution console */}
+
+      <section className="replay-console">
+
+        <div className="replay-console-heading">
+
+          <div>
+            <Terminal size={18} />
+            EXECUTION EVENT CONSOLE
+          </div>
+
+          <span>
+            {executionState.visibleEvents.length} EVENTS
+          </span>
+
+        </div>
+
+        <div className="replay-console-body">
+
+          {!events.length && (
+            <p className="replay-console-placeholder">
+              Waiting for execution simulation...
+            </p>
+          )}
+
+          {executionState.visibleEvents.map(
+            (event) => (
+              <div
+                key={event.id}
+                className={`replay-log replay-log-${event.type}`}
+                onClick={() => {
+                  setIsPlaying(false);
+                  setCurrentStep(event.sequence);
+                }}
+              >
+                <span className="replay-log-index">
+                  [{String(event.sequence).padStart(3, "0")}]
+                </span>
+
+                <span className="replay-log-type">
+                  {event.type.toUpperCase()}
+                </span>
+
+                <span
+                  style={{
+                    paddingLeft:
+                      `${(event.depth || 0) * 12}px`
+                  }}
+                >
+                  {event.message}
+                </span>
+              </div>
+            )
+          )}
+
+        </div>
+
+      </section>
+
+
+      {/* Final execution result */}
+
+      {finished && (
+        <section
+          className={`replay-result ${
+            currentEvent?.success
+              ? "replay-result-success"
+              : "replay-result-error"
+          }`}
+        >
+
+          {currentEvent?.success
+            ? <CheckCircle size={28} />
+            : <AlertTriangle size={28} />}
+
+          <div>
+            <h3>
+              {currentEvent?.success
+                ? "Execution Completed Successfully"
+                : "Execution Terminated"}
+            </h3>
+
+            <p>{currentEvent?.message}</p>
+          </div>
+
+        </section>
+      )}
+
       <footer className="replay-footer">
-        <span><Clock3 size={11} /> SAMPLE EXECUTION DATA</span>
-        <span>TRACEVERSE / REPLAY MODULE</span>
+        STATIC GRAPH SIMULATION · NOT AN ACTUAL
+        RUNTIME EXECUTION TRACE
       </footer>
 
     </div>

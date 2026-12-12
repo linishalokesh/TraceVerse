@@ -1,361 +1,898 @@
+import { useState, useMemo, useEffect } from "react";
 
-import { useState } from "react";
 import {
-  ShieldAlert, Search, GitBranch, AlertTriangle,
-  CheckCircle2, ArrowRight, Layers, Activity,
-  FileCode2, Zap
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  Handle,
+  Position,
+  MarkerType
+} from "@xyflow/react";
+
+import {
+  Radar,
+  AlertTriangle,
+  GitBranch,
+  Activity,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  FileCode,
+  Layers,
+  Zap
 } from "lucide-react";
+
+import {
+  analyzeImpact,
+  getImpactCategory,
+  generateImpactTimeline
+} from "../utils/graphAnalysis";
+
+import mockGraph from "../data/mockGraph.json";
+
+import "@xyflow/react/dist/style.css";
 import "./ImpactAnalysis.css";
 
-const functions = [
-  {
-    id: "get_user",
-    name: "get_user()",
-    file: "main.py",
-    line: "1–6",
-    description: "Main entry point that retrieves and processes user information.",
-    dependsOn: ["find_user", "process_user"],
-    risk: "High"
-  },
-  {
-    id: "find_user",
-    name: "find_user()",
-    file: "main.py",
-    line: "8–9",
-    description: "Fetches user information from the database.",
-    dependsOn: [],
-    risk: "Low"
-  },
-  {
-    id: "process_user",
-    name: "process_user()",
-    file: "main.py",
-    line: "11–13",
-    description: "Validates user data and formats the final response.",
-    dependsOn: ["validate_user", "format_response"],
-    risk: "High"
-  },
-  {
-    id: "validate_user",
-    name: "validate_user()",
-    file: "main.py",
-    line: "15–16",
-    description: "Checks whether a user account is active.",
-    dependsOn: [],
-    risk: "Medium"
-  },
-  {
-    id: "format_response",
-    name: "format_response()",
-    file: "main.py",
-    line: "18–19",
-    description: "Generates the final response object.",
-    dependsOn: [],
-    risk: "Low"
-  }
-];
 
-const relationships = [
-  ["get_user", "find_user"],
-  ["get_user", "process_user"],
-  ["process_user", "validate_user"],
-  ["process_user", "format_response"]
-];
-
-const positions = {
-  get_user: { left: "50%", top: "8%" },
-  find_user: { left: "17%", top: "43%" },
-  process_user: { left: "72%", top: "43%" },
-  validate_user: { left: "45%", top: "79%" },
-  format_response: { left: "87%", top: "79%" }
+const COLORS = {
+  selected: "#ef4444",
+  direct: "#f97316",
+  indirect: "#eab308",
+  unaffected: "#475569",
+  normal: "#38bdf8"
 };
 
-export default function ImpactAnalysis() {
-  const [selected, setSelected] = useState("validate_user");
-  const [search, setSearch] = useState("");
 
-  const changed = functions.find(fn => fn.id === selected);
-
-  const getAffected = (id, found = new Set()) => {
-    functions.forEach(fn => {
-      if (fn.dependsOn.includes(id) && !found.has(fn.id)) {
-        found.add(fn.id);
-        getAffected(fn.id, found);
-      }
-    });
-    return found;
-  };
-
-  const affected = getAffected(selected);
-  const impacted = functions.filter(fn => affected.has(fn.id));
-
-  const visible = functions.filter(fn =>
-    fn.name.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const risk = impacted.length >= 2
-    ? "High"
-    : impacted.length === 1
-      ? "Medium"
-      : "Low";
-
-  const isRelated = id => id === selected || affected.has(id);
+// Custom interactive graph node
+function ImpactNode({ data }) {
+  const color = COLORS[data.category];
 
   return (
-    <div className="impact-page">
+    <div
+      className={`blast-node blast-node-${data.category}`}
+      style={{
+        "--node-color": color
+      }}
+    >
+      <Handle
+        type="target"
+        position={Position.Left}
+        style={{ background: color }}
+      />
 
-      {/* HEADER */}
+      <div className="blast-node-header">
+        <FileCode size={16} />
+        <span>{data.folder}</span>
+      </div>
 
-      <header className="impact-heading">
+      <strong>{data.label}</strong>
+
+      <div className="blast-node-metrics">
+        <span>{data.loc} LOC</span>
+        <span>CX {data.complexity}</span>
+      </div>
+
+      <div className="blast-node-status">
+        {data.category === "selected"
+          ? "CHANGE SOURCE"
+          : data.category === "direct"
+            ? "DIRECT IMPACT"
+            : data.category === "indirect"
+              ? "INDIRECT IMPACT"
+              : data.category === "normal"
+                ? "READY"
+                : "UNAFFECTED"}
+      </div>
+
+      <Handle
+        type="source"
+        position={Position.Right}
+        style={{ background: color }}
+      />
+    </div>
+  );
+}
+
+
+const nodeTypes = {
+  impactNode: ImpactNode
+};
+
+
+// Arrange nodes according to impact depth
+function createGraphNodes(
+  graph,
+  analysis,
+  currentDepth
+) {
+  const groups = {};
+
+  graph.nodes.forEach((node) => {
+    let level = 0;
+
+    if (analysis) {
+      if (node.id === analysis.selectedNode.id) {
+        level = 0;
+      } else {
+        const impact = analysis.upstream.find(
+          (item) => item.id === node.id
+        );
+
+        level = impact
+          ? impact.depth
+          : analysis.maxDepth + 1;
+      }
+    } else {
+      level = Math.floor(
+        graph.nodes.indexOf(node) / 3
+      );
+    }
+
+    if (!groups[level]) {
+      groups[level] = [];
+    }
+
+    groups[level].push(node);
+  });
+
+  return Object.entries(groups).flatMap(
+    ([level, members]) =>
+      members.map((node, index) => {
+        let category = getImpactCategory(
+          node.id,
+          analysis
+        );
+
+        const impact = analysis?.upstream.find(
+          (item) => item.id === node.id
+        );
+
+        if (
+          impact &&
+          impact.depth > currentDepth
+        ) {
+          category = "unaffected";
+        }
+
+        return {
+          id: node.id,
+          type: "impactNode",
+
+          position: {
+            x: Number(level) * 280,
+            y:
+              index * 160 -
+              ((members.length - 1) * 160) / 2
+          },
+
+          data: {
+            ...node,
+            category
+          },
+
+          draggable: false
+        };
+      })
+  );
+}
+
+
+// Generate dependency edges
+function createGraphEdges(
+  graph,
+  analysis,
+  currentDepth
+) {
+  const visibleAffected = new Set(
+    analysis?.upstream
+      .filter((node) => node.depth <= currentDepth)
+      .map((node) => node.id) || []
+  );
+
+  if (analysis) {
+    visibleAffected.add(
+      analysis.selectedNode.id
+    );
+  }
+
+  return graph.edges.map((edge) => {
+    const active =
+      visibleAffected.has(edge.source) &&
+      visibleAffected.has(edge.target);
+
+    const color = active
+      ? "#f97316"
+      : "#334155";
+
+    return {
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      type: "smoothstep",
+      animated: active,
+
+      style: {
+        stroke: color,
+        strokeWidth: active ? 2.5 : 1.2,
+        opacity: active ? 1 : 0.5
+      },
+
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color
+      }
+    };
+  });
+}
+
+
+export default function ImpactAnalysis({
+  graph = mockGraph
+}) {
+  const [selectedId, setSelectedId] =
+    useState(graph.nodes[0]?.id || "");
+
+  const [analysis, setAnalysis] =
+    useState(null);
+
+  const [currentDepth, setCurrentDepth] =
+    useState(0);
+
+  const [isPlaying, setIsPlaying] =
+    useState(false);
+
+  const [speed, setSpeed] =
+    useState(1);
+
+  const [inspectedId, setInspectedId] =
+    useState(null);
+
+  const [runId, setRunId] =
+    useState(0);
+
+
+  const timeline = useMemo(
+    () => generateImpactTimeline(analysis),
+    [analysis]
+  );
+
+
+  const nodes = useMemo(
+    () =>
+      createGraphNodes(
+        graph,
+        analysis,
+        currentDepth
+      ),
+    [graph, analysis, currentDepth]
+  );
+
+
+  const edges = useMemo(
+    () =>
+      createGraphEdges(
+        graph,
+        analysis,
+        currentDepth
+      ),
+    [graph, analysis, currentDepth]
+  );
+
+
+  const inspectedNode = graph.nodes.find(
+    (node) => node.id === inspectedId
+  );
+
+
+  const visibleAffected =
+    analysis?.upstream.filter(
+      (node) => node.depth <= currentDepth
+    ) || [];
+
+
+  // Animated BFS propagation
+  useEffect(() => {
+    if (!isPlaying || !analysis) return;
+
+    if (currentDepth >= analysis.maxDepth) {
+      setIsPlaying(false);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCurrentDepth((depth) => depth + 1);
+    }, 1100 / speed);
+
+    return () => clearTimeout(timer);
+
+  }, [
+    isPlaying,
+    analysis,
+    currentDepth,
+    speed
+  ]);
+
+
+  function runSimulation() {
+    const result = analyzeImpact(
+      graph,
+      selectedId
+    );
+
+    if (!result) return;
+
+    setAnalysis(result);
+    setCurrentDepth(0);
+    setInspectedId(selectedId);
+    setIsPlaying(true);
+    setRunId((id) => id + 1);
+  }
+
+
+  function resetSimulation() {
+    setAnalysis(null);
+    setCurrentDepth(0);
+    setIsPlaying(false);
+    setInspectedId(null);
+    setRunId((id) => id + 1);
+  }
+
+
+  function togglePlayback() {
+    if (!analysis) return;
+
+    if (currentDepth >= analysis.maxDepth) {
+      setCurrentDepth(0);
+      setIsPlaying(true);
+      return;
+    }
+
+    setIsPlaying((playing) => !playing);
+  }
+
+
+  return (
+    <div className="blast-page">
+
+      {/* Page heading */}
+      <header className="blast-heading">
         <div>
-          <div className="impact-eyebrow">
-            <ShieldAlert size={13} />
-            CODE INTELLIGENCE / CHANGE ANALYSIS
-          </div>
-          <h1>Impact Analysis<span>.</span></h1>
-          <p>Understand what a change touches before it reaches production.</p>
+          <span className="blast-eyebrow">
+            TRACEVERSE / PREDICTIVE ANALYSIS
+          </span>
+
+          <h1>Blast-Radius Simulator</h1>
+
+          <p>
+            Simulate code changes and visualize
+            potential impact across your codebase
+            before modifying a single line.
+          </p>
         </div>
 
-        <div className="impact-status">
-          <Activity size={14} />
-          DEPENDENCY ANALYSIS
-        </div>
+        <span className="blast-status">
+          <i />
+          {graph.repository?.isMock
+            ? "SAMPLE GRAPH"
+            : "ANALYSIS ENGINE READY"}
+        </span>
       </header>
 
-      {/* SUMMARY */}
 
-      <section className="impact-summary">
+      {/* Statistics */}
+      <div className="blast-stats">
 
-        <div className="impact-summary-card impact-selected-card">
-          <span>CHANGE TARGET</span>
-          <strong>{changed.name}</strong>
-          <small>{changed.file} · Lines {changed.line}</small>
+        <div className="blast-stat">
+          <Radar size={19} />
+          <span>AFFECTED MODULES</span>
+          <strong>
+            {visibleAffected.length}
+            <small>
+              / {analysis?.affectedNodes.length || 0}
+            </small>
+          </strong>
         </div>
 
-        <div className="impact-summary-card">
-          <span>DEPENDENT FUNCTIONS</span>
-          <strong>{impacted.length.toString().padStart(2, "0")}</strong>
-          <small>Direct and indirect impact</small>
+        <div className="blast-stat">
+          <GitBranch size={19} />
+          <span>DIRECT IMPACT</span>
+          <strong>
+            {analysis?.directImpact.length || 0}
+          </strong>
         </div>
 
-        <div className="impact-summary-card">
-          <span>ESTIMATED CHANGE RISK</span>
-          <strong className={`risk-${risk.toLowerCase()}`}>{risk.toUpperCase()}</strong>
-          <small>Based on dependency count</small>
+        <div className="blast-stat">
+          <Layers size={19} />
+          <span>INDIRECT IMPACT</span>
+          <strong>
+            {analysis?.indirectImpact.length || 0}
+          </strong>
         </div>
 
-        <div className="impact-summary-card">
-          <span>PROJECT FUNCTIONS</span>
-          <strong>{functions.length.toString().padStart(2, "0")}</strong>
-          <small>In the sample dependency graph</small>
+        <div className="blast-stat">
+          <ShieldAlert size={19} />
+          <span>ESTIMATED RISK</span>
+
+          <strong
+            className={`blast-risk-${
+              analysis?.riskLevel.toLowerCase() ||
+              "none"
+            }`}
+          >
+            {analysis?.riskLevel || "—"}
+          </strong>
         </div>
+
+      </div>
+
+
+      {/* Simulation configuration */}
+      <section className="blast-config">
+
+        <div className="blast-config-field">
+          <label>SELECT MODULE TO MODIFY</label>
+
+          <select
+            value={selectedId}
+            onChange={(event) =>
+              setSelectedId(event.target.value)
+            }
+          >
+            {graph.nodes.map((node) => (
+              <option
+                key={node.id}
+                value={node.id}
+              >
+                {node.file}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          className="blast-run-button"
+          onClick={runSimulation}
+          disabled={!selectedId}
+        >
+          <Zap size={17} />
+          Simulate Change
+        </button>
+
+        <button
+          className="blast-secondary-button"
+          onClick={resetSimulation}
+        >
+          <RotateCcw size={16} />
+          Reset
+        </button>
 
       </section>
 
-      {/* MAIN LAYOUT */}
 
-      <div className="impact-layout">
+      {/* Main workspace */}
+      <div className="blast-workspace">
 
-        {/* FUNCTION SELECTOR */}
+        <section className="blast-graph-panel">
 
-        <section className="impact-selector">
-
-          <div className="impact-panel-heading">
+          <div className="blast-panel-heading">
             <div>
-              <FileCode2 size={15} />
-              <strong>Change target</strong>
+              <Activity size={17} />
+              IMPACT PROPAGATION GRAPH
             </div>
-            <span>01 / SELECT</span>
-          </div>
 
-          <div className="impact-search">
-            <Search size={14} />
-            <input
-              placeholder="Find a function..."
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-            />
-          </div>
-
-          <div className="function-options">
-            {visible.map(fn => (
-              <button
-                key={fn.id}
-                className={`function-option ${selected === fn.id ? "function-option-active" : ""}`}
-                onClick={() => setSelected(fn.id)}
-              >
-                <div className="function-option-icon">
-                  <GitBranch size={14} />
-                </div>
-
-                <div className="function-option-info">
-                  <strong>{fn.name}</strong>
-                  <span>{fn.file} · Lines {fn.line}</span>
-                </div>
-
-                {selected === fn.id && (
-                  <CheckCircle2 size={15} className="function-selected-icon" />
-                )}
-              </button>
-            ))}
-
-            {visible.length === 0 && (
-              <p className="impact-empty">No matching functions found.</p>
-            )}
-          </div>
-
-          <div className="change-description">
-            <span>SELECTED FUNCTION / DETAILS</span>
-            <h3>{changed.name}</h3>
-            <p>{changed.description}</p>
-
-            <div className="description-meta">
-              <Layers size={13} />
-              {changed.dependsOn.length} direct dependencies
-            </div>
-          </div>
-
-        </section>
-
-        {/* DEPENDENCY GRAPH */}
-
-        <section className="impact-graph-panel">
-
-          <div className="impact-panel-heading">
-            <div>
-              <GitBranch size={15} />
-              <strong>Dependency map</strong>
-            </div>
-            <span>02 / RELATIONSHIPS</span>
-          </div>
-
-          <div className="impact-legend">
-            <span><i className="legend-target" /> Change target</span>
-            <span><i className="legend-affected" /> Affected</span>
-            <span><i className="legend-normal" /> Unaffected</span>
-          </div>
-
-          <div className="impact-graph">
-
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-              {relationships.map(([from, to]) => {
-                const a = {
-                  get_user: [50, 12],
-                  find_user: [17, 48],
-                  process_user: [72, 48],
-                  validate_user: [45, 84],
-                  format_response: [87, 84]
-                };
-
-                const start = a[from];
-                const end = a[to];
-                const active = isRelated(from) && isRelated(to);
-
-                return (
-                  <line
-                    key={`${from}-${to}`}
-                    x1={start[0]}
-                    y1={start[1] + 5}
-                    x2={end[0]}
-                    y2={end[1]}
-                    className={active ? "impact-edge-active" : "impact-edge"}
-                  />
-                );
-              })}
-            </svg>
-
-            {functions.map(fn => {
-              const isTarget = selected === fn.id;
-              const isAffected = affected.has(fn.id);
-
-              return (
-                <button
-                  key={fn.id}
-                  style={positions[fn.id]}
-                  onClick={() => setSelected(fn.id)}
-                  className={`impact-node ${isTarget ? "impact-node-target" : isAffected ? "impact-node-affected" : ""}`}
-                >
-                  <GitBranch size={13} />
-                  <strong>{fn.name}</strong>
-                  <span>
-                    {isTarget
-                      ? "CHANGE TARGET"
-                      : isAffected
-                        ? "AFFECTED"
-                        : "UNAFFECTED"}
-                  </span>
-                </button>
-              );
-            })}
-
-          </div>
-
-          <div className="impact-note">
-            <AlertTriangle size={15} />
             <span>
-              Changing <strong>{changed.name}</strong> may affect{" "}
-              <strong>{impacted.length}</strong> other function(s).
+              {isPlaying
+                ? "PROPAGATING..."
+                : analysis
+                  ? "SIMULATION READY"
+                  : "AWAITING SIMULATION"}
+            </span>
+          </div>
+
+          <div className="blast-graph">
+
+            <ReactFlow
+              key={runId}
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              fitView
+              fitViewOptions={{ padding: 0.25 }}
+              minZoom={0.15}
+              maxZoom={2}
+              nodesConnectable={false}
+              onNodeClick={(_, node) =>
+                setInspectedId(node.id)
+              }
+              proOptions={{
+                hideAttribution: true
+              }}
+            >
+              <Background
+                color="#334155"
+                gap={24}
+                size={1}
+              />
+
+              <Controls />
+
+              <MiniMap
+                nodeColor={(node) =>
+                  COLORS[node.data.category]
+                }
+                maskColor="rgba(0,0,0,0.5)"
+                pannable
+                zoomable
+              />
+
+            </ReactFlow>
+
+          </div>
+
+          <div className="blast-legend">
+            <span>
+              <i style={{ background: COLORS.selected }} />
+              Change source
+            </span>
+
+            <span>
+              <i style={{ background: COLORS.direct }} />
+              Direct impact
+            </span>
+
+            <span>
+              <i style={{ background: COLORS.indirect }} />
+              Indirect impact
+            </span>
+
+            <span>
+              <i style={{ background: COLORS.unaffected }} />
+              Unaffected
             </span>
           </div>
 
         </section>
 
-      </div>
 
-      {/* AFFECTED COMPONENTS */}
+        {/* Impact inspector */}
+        <aside className="blast-inspector">
 
-      <section className="affected-section">
+          <span className="blast-eyebrow">
+            IMPACT INTELLIGENCE
+          </span>
 
-        <div className="affected-heading">
-          <div>
-            <div className="impact-eyebrow">DOWNSTREAM DEPENDENCIES</div>
-            <h2>Potentially affected components</h2>
-            <p>Functions that depend directly or indirectly on the selected target.</p>
-          </div>
+          {analysis ? (
+            <>
+              <h2>{analysis.selectedNode.label}</h2>
 
-          <span>{impacted.length.toString().padStart(2, "0")} COMPONENTS</span>
-        </div>
+              <p>
+                Potential consequences of modifying
+                this source module.
+              </p>
 
-        {impacted.length === 0 ? (
-          <div className="no-impact">
-            <CheckCircle2 size={22} />
-            <strong>No dependent functions detected.</strong>
-            <p>This function has no upstream dependencies in the sample graph.</p>
-          </div>
-        ) : (
-          <div className="affected-list">
-            {impacted.map(fn => (
-              <div className="affected-item" key={fn.id}>
+              <div className="blast-score">
 
-                <div className="affected-icon">
-                  <AlertTriangle size={15} />
+                <span>CODEBASE EXPOSURE</span>
+
+                <strong>
+                  {analysis.impactPercentage}%
+                </strong>
+
+                <div className="blast-progress">
+                  <div
+                    style={{
+                      width:
+                        `${analysis.impactPercentage}%`
+                    }}
+                  />
                 </div>
 
-                <div className="affected-info">
-                  <strong>{fn.name}</strong>
-                  <span>{fn.file} · Lines {fn.line}</span>
-                </div>
-
-                <span className="affected-tag">POTENTIAL IMPACT</span>
-
-                <button
-                  className="affected-open"
-                  onClick={() => setSelected(fn.id)}
-                  title={`Analyze ${fn.name}`}
-                >
-                  <ArrowRight size={15} />
-                </button>
+                <small>
+                  Percentage of other modules
+                  potentially affected
+                </small>
 
               </div>
-            ))}
+
+              <div className="blast-detail">
+                <span>Affected lines of code</span>
+                <strong>
+                  {analysis.totalAffectedLOC}
+                </strong>
+              </div>
+
+              <div className="blast-detail">
+                <span>Maximum impact depth</span>
+                <strong>{analysis.maxDepth}</strong>
+              </div>
+
+              <div className="blast-detail">
+                <span>High-complexity modules</span>
+                <strong>
+                  {analysis.highComplexityModules}
+                </strong>
+              </div>
+
+              <div className="blast-detail">
+                <span>Unaffected modules</span>
+                <strong>
+                  {analysis.unaffectedNodes.length}
+                </strong>
+              </div>
+
+              <div className="blast-detail">
+                <span>Downstream dependencies</span>
+                <strong>
+                  {analysis.downstream.length}
+                </strong>
+              </div>
+
+              <div className="blast-warning">
+                <AlertTriangle size={19} />
+
+                <p>
+                  Review affected modules and their
+                  tests before applying changes.
+                </p>
+              </div>
+
+            </>
+          ) : (
+            <div className="blast-empty">
+              <Radar size={42} />
+
+              <h3>Predict before you modify</h3>
+
+              <p>
+                Select a module and run a simulation
+                to discover its potential blast radius.
+              </p>
+            </div>
+          )}
+
+
+          {/* Selected node details */}
+          {inspectedNode && (
+            <div className="blast-file-inspector">
+
+              <span className="blast-eyebrow">
+                FILE INSPECTOR
+              </span>
+
+              <h3>{inspectedNode.label}</h3>
+
+              <code>{inspectedNode.file}</code>
+
+              <p>{inspectedNode.description}</p>
+
+              <div className="blast-detail">
+                <span>Lines of code</span>
+                <strong>{inspectedNode.loc}</strong>
+              </div>
+
+              <div className="blast-detail">
+                <span>Complexity</span>
+                <strong>
+                  {inspectedNode.complexity}
+                </strong>
+              </div>
+
+              <button
+                className="blast-secondary-button"
+                onClick={() =>
+                  setSelectedId(inspectedNode.id)
+                }
+              >
+                Select for simulation
+              </button>
+
+            </div>
+          )}
+
+        </aside>
+
+      </div>
+
+
+      {/* Animated propagation timeline */}
+      {analysis && (
+        <section className="blast-timeline-panel">
+
+          <div className="blast-timeline-heading">
+
+            <div>
+              <span className="blast-eyebrow">
+                BFS TRAVERSAL ENGINE
+              </span>
+
+              <h2>Impact Propagation Timeline</h2>
+            </div>
+
+            <div className="blast-playback">
+
+              <button
+                className="blast-secondary-button"
+                onClick={togglePlayback}
+              >
+                <Play size={15} />
+
+                {isPlaying
+                  ? "Pause"
+                  : currentDepth >= analysis.maxDepth
+                    ? "Replay"
+                    : "Resume"}
+              </button>
+
+              <select
+                value={speed}
+                onChange={(event) =>
+                  setSpeed(Number(event.target.value))
+                }
+              >
+                <option value={0.5}>0.5x</option>
+                <option value={1}>1x</option>
+                <option value={2}>2x</option>
+              </select>
+
+            </div>
+
           </div>
-        )}
 
-      </section>
+          <div className="blast-timeline">
 
-      <footer className="impact-footer">
-        <span><Zap size={12} /> SAMPLE DEPENDENCY DATA</span>
-        <span>TRACEVERSE / IMPACT MODULE</span>
+            {timeline.map((step) => (
+              <button
+                key={step.depth}
+                className={`blast-timeline-step ${
+                  step.depth <= currentDepth
+                    ? "blast-step-complete"
+                    : ""
+                } ${
+                  step.depth === currentDepth
+                    ? "blast-step-current"
+                    : ""
+                }`}
+                onClick={() => {
+                  setIsPlaying(false);
+                  setCurrentDepth(step.depth);
+                }}
+              >
+
+                <div className="blast-step-number">
+                  {String(step.depth).padStart(2, "0")}
+                </div>
+
+                <span>DEPTH {step.depth}</span>
+
+                <strong>{step.description}</strong>
+
+                <small>
+                  {step.nodes.length} module(s)
+                </small>
+
+              </button>
+            ))}
+
+          </div>
+
+          <input
+            className="blast-slider"
+            type="range"
+            min="0"
+            max={analysis.maxDepth}
+            value={currentDepth}
+            onChange={(event) => {
+              setIsPlaying(false);
+              setCurrentDepth(
+                Number(event.target.value)
+              );
+            }}
+          />
+
+        </section>
+      )}
+
+
+      {/* Affected files table */}
+      {analysis && (
+        <section className="blast-table-panel">
+
+          <span className="blast-eyebrow">
+            DEPENDENCY ANALYSIS
+          </span>
+
+          <h2>Potentially Affected Modules</h2>
+
+          <div className="blast-table-scroll">
+
+            <table className="blast-table">
+
+              <thead>
+                <tr>
+                  <th>MODULE</th>
+                  <th>IMPACT TYPE</th>
+                  <th>DEPTH</th>
+                  <th>LOC</th>
+                  <th>COMPLEXITY</th>
+                  <th>PROPAGATION PATH</th>
+                </tr>
+              </thead>
+
+              <tbody>
+
+                {analysis.upstream.map((item) => {
+                  const node = graph.nodes.find(
+                    (n) => n.id === item.id
+                  );
+
+                  if (!node) return null;
+
+                  return (
+                    <tr
+                      key={item.id}
+                      onClick={() =>
+                        setInspectedId(item.id)
+                      }
+                    >
+
+                      <td>{node.label}</td>
+
+                      <td>
+                        <span
+                          className={
+                            item.depth === 1
+                              ? "blast-tag-direct"
+                              : "blast-tag-indirect"
+                          }
+                        >
+                          {item.depth === 1
+                            ? "DIRECT"
+                            : "INDIRECT"}
+                        </span>
+                      </td>
+
+                      <td>{item.depth}</td>
+
+                      <td>{node.loc}</td>
+
+                      <td>{node.complexity}</td>
+
+                      <td>
+                        {item.path
+                          .map(
+                            (id) =>
+                              graph.nodes.find(
+                                (n) => n.id === id
+                              )?.label || id
+                          )
+                          .join(" → ")}
+                      </td>
+
+                    </tr>
+                  );
+                })}
+
+                {analysis.upstream.length === 0 && (
+                  <tr>
+                    <td colSpan={6}>
+                      No dependent modules detected.
+                    </td>
+                  </tr>
+                )}
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+        </section>
+      )}
+
+      <footer className="blast-footer">
+        STATIC DEPENDENCY ANALYSIS · POTENTIAL IMPACT,
+        NOT GUARANTEED FAILURE
       </footer>
 
     </div>
