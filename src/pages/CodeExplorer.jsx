@@ -31,7 +31,7 @@ export default function CodeExplorer() {
     selectedNodeId,
     navigateToLocation,
   } = useGraph();
-  const file = activeFile || Object.keys(g.files)[0],
+  const file = activeFile && Object.hasOwn(g.files, activeFile) ? activeFile : Object.keys(g.files)[0],
     sourceCode = (g.files[file] || "").split(/\r?\n/);
   const ids = new Set(g.nodes.map((n) => n.id));
   const edges = g.edges
@@ -60,7 +60,7 @@ export default function CodeExplorer() {
     ) || { calls: [], label: "No symbol", lines: "—", type: "—" };
   const selected = current.id;
   const [split, setSplit] = useState(
-    Boolean(selectedNodeId || (activeFile && activeLine > 1)),
+    true,
   );
   const [mode, setMode] = useState("");
   const replay=useGraphPlayback(g,mode==="Replay",navigateToLocation);
@@ -90,13 +90,16 @@ export default function CodeExplorer() {
   }, [file, activeLine, split]);
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [fileSearch, setFileSearch] = useState("");
+  const matchingFiles = Object.keys(g.files).filter(f => f.toLowerCase().includes(fileSearch.trim().toLowerCase()));
 
   const visibleNodes = nodes.filter((n) =>
-    n.label.toLowerCase().includes(search.toLowerCase()),
+    (n.label + " " + n.file).toLowerCase().includes(search.trim().toLowerCase()),
   );
 
   const selectNode = (node) => {
     navigateToLocation(node.file, node.start_line, node.id);
+    setSplit(true);
   };
 
   return (
@@ -133,7 +136,7 @@ export default function CodeExplorer() {
           </div>
           <div>
             <span>FUNCTIONS</span>
-            <strong>{nodes.length}</strong>
+            <strong>{nodes.filter(n => ["function", "procedure"].includes(n.kind)).length}</strong>
           </div>
         </div>
         <div className="explorer-stat">
@@ -175,7 +178,7 @@ export default function CodeExplorer() {
           <select
             aria-label="Explorer file"
             value={file}
-            onChange={(e) => navigateToLocation(e.target.value, 1)}
+            onChange={(e) => { navigateToLocation(e.target.value, 1); setSplit(true); }}
           >
             {Object.keys(g.files).map((f) => (
               <option key={f}>{f}</option>
@@ -190,6 +193,11 @@ export default function CodeExplorer() {
         </div>
       </div>
 
+      <div className="explorer-file-browser">
+        <label>Find source file <input aria-label="Find source file" placeholder="Filter by filename or path" value={fileSearch} onChange={e => setFileSearch(e.target.value)} /></label>
+        <span>{matchingFiles.length} / {Object.keys(g.files).length} files</span>
+        {fileSearch.trim() && <div className="explorer-file-results">{matchingFiles.length ? matchingFiles.map(f => <button key={f} onClick={() => { jump(f, 1); setSplit(true); setFileSearch(""); }}>{f}</button>) : <p>No matching files.</p>}</div>}
+      </div>
       <div className="studio-tabs">
         {["Focus Graph", "Split View"].map((m, i) => (
           <button
@@ -294,7 +302,7 @@ export default function CodeExplorer() {
             <div className="graph-search">
               <Search size={14} />
               <input
-                placeholder="Search functions..."
+                placeholder="Search symbols or paths..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
