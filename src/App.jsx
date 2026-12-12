@@ -7,7 +7,6 @@ import {
   Activity,
   ArrowUpRight,
   BrainCircuit,
-  ChevronDown,
   Dna,
   ChevronRight,
   Code2,
@@ -63,7 +62,7 @@ function Workspace({ active, setActive }) {
 
   const navigation = [
     {
-      title: "WORKSPACE",
+      title: "Workspace",
       items: [
         { name: "Overview", icon: LayoutDashboard },
         { name: "Code Explorer", icon: Code2 },
@@ -73,7 +72,7 @@ function Workspace({ active, setActive }) {
       ],
     },
     {
-      title: "INTELLIGENCE",
+      title: "Intelligence",
       items: [
         { name: "Impact Analysis", icon: GitFork },
         { name: "AI Assistant", icon: BrainCircuit },
@@ -137,9 +136,7 @@ function Workspace({ active, setActive }) {
 
   const handleNavigation = (name) => {
     setActive(name);
-    if (name !== "Overview") {
-      setNotice(`${name} workspace selected`);
-    }
+    setNotice("");
   };
 
   const renderPage = () => {
@@ -201,18 +198,15 @@ function Workspace({ active, setActive }) {
           <div className="hero-content">
             <div className="eyebrow">
               <span className="status-dot" />
-              DEVELOPER INTELLIGENCE PLATFORM
+              Your code workspace
             </div>
 
             <h1>
-              SEE THE SYSTEM.
-              <br />
-              <span>NOT JUST THE CODE.</span>
+              Make sense of<br />your <span>codebase.</span>
             </h1>
 
             <p>
-              Understand how your codebase works. Explore architecture, trace
-              execution and uncover hidden dependencies.
+              Follow a function, explore dependencies, or see how the pieces of your project fit together.
             </p>
 
             <div className="hero-actions">
@@ -231,70 +225,23 @@ function Workspace({ active, setActive }) {
               </button>
             </div>
 
-            <div className="hero-meta">
-              <span>BUILT FOR DEVELOPERS</span>
-              <span>TRACEVERSE / 001</span>
-            </div>
+
           </div>
 
           <div className="hero-visual">
-            <div className="visual-header">
-              <span>FIG 01 / CODE STRUCTURE</span>
-              <span>JS · 001</span>
-            </div>
-
-            <div className="code-window">
-              <div className="code-window-top">
-                <div className="window-dots">
-                  <i />
-                  <i />
-                  <i />
-                </div>
-                <span>src / application.js</span>
-                <span className="code-file-type">JS</span>
+            <div className="visual-header"><span>Current project</span><span>Source index</span></div>
+            <div className="project-preview">
+              <Network size={25} strokeWidth={1.5} />
+              <h2>{g.project.name}</h2>
+              <p>{g.project.language} · {Object.keys(g.files).length} files</p>
+              <div className="preview-files">
+                {Object.keys(g.files).slice(0, 4).map(file => (
+                  <button key={file} title={file} onClick={() => navigateToLocation(file, 1)}>
+                    <FileCode2 size={15} /><span>{file}</span><ChevronRight size={14} />
+                  </button>
+                ))}
               </div>
-
-              <div className="code-lines">
-                <div>
-                  <span>01</span>
-                  <b>import</b> {`{`} Engine {`}`} <b>from</b> <em>'./core'</em>
-                </div>
-                <div>
-                  <span>02</span>
-                </div>
-                <div>
-                  <span>03</span>
-                  <b>const</b> system = <b>new</b> Engine()
-                </div>
-                <div>
-                  <span>04</span>
-                </div>
-                <div>
-                  <span>05</span>system.<em>initialize</em>()
-                </div>
-                <div>
-                  <span>06</span>
-                  <b>await</b> system.<em>trace</em>()
-                </div>
-                <div>
-                  <span>07</span>
-                </div>
-                <div className="code-highlight">
-                  <span>08</span>
-                  <b>return</b> system.<em>insights</em>
-                </div>
-              </div>
-
-              <div className="code-window-footer">
-                <span>
-                  <i /> EDITOR VIEW
-                </span>
-                <span>UTF-8</span>
-              </div>
-            </div>
-
-            <div className="visual-caption">
-              A different perspective on your codebase.
+              <button className="text-button" onClick={() => handleNavigation("Architecture Map")}>Open source map <ArrowUpRight size={15} /></button>
             </div>
           </div>
         </section>
@@ -302,17 +249,17 @@ function Workspace({ active, setActive }) {
         {/* METRICS */}
         <section className="overview-metrics">
           <div className="section-label">
-            PLATFORM OVERVIEW <span>/ AT A GLANCE</span>
+            Project at a glance
           </div>
 
           <div className="metrics-grid">
             <div className="metric">
-              <span>01 / FILES</span>
+              <span>Files</span>
               <strong>{Object.keys(g.files).length}</strong>
               <small>{g.project.name}</small>
             </div>
             <div className="metric">
-              <span>02 / FUNCTIONS</span>
+              <span>Functions</span>
               <strong>
                 {
                   g.nodes.filter((n) =>
@@ -323,13 +270,13 @@ function Workspace({ active, setActive }) {
               <small>Parsed symbols</small>
             </div>
             <div className="metric">
-              <span>03 / CONNECTIONS</span>
+              <span>Connections</span>
               <strong>{g.edges.length}</strong>
               <small>Recorded edges</small>
             </div>
             <div className="metric">
-              <span>04 / ENVIRONMENT</span>
-              <strong className="metric-status">READY</strong>
+              <span>Environment</span>
+              <strong className="metric-status">Ready</strong>
               <small>Local workspace</small>
             </div>
           </div>
@@ -340,23 +287,17 @@ function Workspace({ active, setActive }) {
           <div className="workspace-main">
             <div className="section-heading">
               <div>
-                <span className="section-label">YOUR WORKSPACE / 01</span>
-                <h2>Recent projects</h2>
-                <p>Your sample repository workspaces.</p>
+                <span className="section-label"></span>
+                <h2>Sample projects</h2>
+                <p>Open a sample or import your own code.</p>
               </div>
 
-              <button
-                className="text-button"
-                onClick={() => setNotice("Showing sample projects")}
-              >
-                View all <ArrowUpRight size={15} />
-              </button>
+
             </div>
 
             <div className="project-list">
-              {projects.map((project, index) => (
+              {projects.map((project) => (
                 <div className="project-row" key={project.name}>
-                  <span className="project-number">0{index + 1}</span>
 
                   <div
                     className="project-icon"
@@ -432,7 +373,7 @@ function Workspace({ active, setActive }) {
 
               <div className="upload-copy">
                 <strong>
-                  {repo ? repo.name : "Bring your codebase into focus."}
+                  {repo ? repo.name : "Import a codebase"}
                 </strong>
                 <p>{parseStatus}</p>
               </div>
@@ -476,11 +417,11 @@ function Workspace({ active, setActive }) {
           </div>
           {/* SIDE PANEL */}
           <aside className="workspace-side">
-            <span className="section-label">QUICK ACCESS / 02</span>
-            <h2>Go deeper.</h2>
+            <span className="section-label"></span>
+            <h2>Explore tools</h2>
 
             <div className="quick-links">
-              {quickLinks.map((item, index) => {
+              {quickLinks.map((item) => {
                 const Icon = item.icon;
 
                 return (
@@ -489,7 +430,6 @@ function Workspace({ active, setActive }) {
                     key={item.name}
                     onClick={() => handleNavigation(item.name)}
                   >
-                    <span className="quick-number">0{index + 1}</span>
                     <Icon size={18} />
                     <span className="quick-info">
                       <strong>{item.name}</strong>
@@ -504,7 +444,7 @@ function Workspace({ active, setActive }) {
             <div className="system-note">
               <div className="system-note-top">
                 <ShieldCheck size={17} />
-                <span>ENVIRONMENT STATUS</span>
+                <span>Local workspace</span>
               </div>
               <strong>Analysis workspace ready</strong>
               <p>
@@ -517,7 +457,7 @@ function Workspace({ active, setActive }) {
         <footer className="overview-footer">
           <span>TRACEVERSE © 2026</span>
           <span>BUILT BY NEXORA</span>
-          <span>CODE INTELLIGENCE, VISUALIZED.</span>
+
         </footer>
       </div>
     );
@@ -532,19 +472,19 @@ function Workspace({ active, setActive }) {
           </div>
           <div>
             <h2>
-              TRACE<span>VERSE</span>
+              Trace<span>Verse</span>
             </h2>
-            <p>CODE INTELLIGENCE STUDIO</p>
+            <p>Code intelligence</p>
           </div>
         </div>
 
         <div className="workspace-select">
           <div className="workspace-avatar">N</div>
           <div className="workspace-info">
-            <strong>NEXORA</strong>
-            <span>Team Workspace</span>
+            <strong>Nexora</strong>
+            <span>Team workspace</span>
           </div>
-          <ChevronDown size={16} />
+
         </div>
 
         <div className="nav-container">
@@ -556,11 +496,14 @@ function Workspace({ active, setActive }) {
                 <button
                   key={name}
                   className={`nav-item ${active === name ? "active" : ""}`}
+                  aria-label={name}
+                  aria-current={active === name ? "page" : undefined}
+                  title={name}
                   onClick={() => handleNavigation(name)}
                 >
                   <Icon size={18} />
                   <span>{name}</span>
-                  {name === "Live Replay" && <span className="live-dot" />}
+
                 </button>
               ))}
             </div>
@@ -570,9 +513,11 @@ function Workspace({ active, setActive }) {
         <div className="sidebar-bottom">
           <button
             className={`nav-item ${active === "Settings" ? "active" : ""}`}
+            aria-label="Settings"
+            title="Settings"
             onClick={() => handleNavigation("Settings")}
           >
-            <Settings size={18} /> Settings
+            <Settings size={18} /> <span>Settings</span>
           </button>
 
           <div className="user-profile">
@@ -581,7 +526,7 @@ function Workspace({ active, setActive }) {
               <strong>Linisha Lokesh</strong>
               <span>Developer</span>
             </div>
-            <ChevronDown size={15} />
+
           </div>
         </div>
       </aside>
