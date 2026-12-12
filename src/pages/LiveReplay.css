@@ -707,3 +707,418 @@
     height: 450px;
   }
 }
+/* =========================================
+   LIVE REPLAY — DASHBOARD LAYOUT FIX
+   ========================================= */
+
+.replay-page {
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 24px 30px;
+  box-sizing: border-box;
+  color: #e2e8f0;
+}
+
+.replay-page * {
+  box-sizing: border-box;
+}
+
+/* PAGE HEADER */
+
+.replay-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.replay-heading > div {
+  min-width: 0;
+}
+
+.replay-heading h1 {
+  color: #151b23;
+  font-size: 30px;
+  font-weight: 600;
+  margin: 10px 0;
+  line-height: 1.3;
+}
+
+.replay-heading p {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.replay-heading .replay-eyebrow {
+  color: #a6752d;
+}
+
+.replay-badge {
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #d5d9df;
+  padding: 9px 12px;
+  font-size: 10px;
+}
+
+/* COMPACT STATISTICS */
+
+.replay-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.replay-stat {
+  min-width: 0;
+  min-height: 110px;
+  padding: 16px 18px;
+  gap: 9px;
+  border-radius: 9px;
+}
+
+.replay-stat svg {
+  width: 19px;
+  height: 19px;
+}
+
+.replay-stat span {
+  font-size: 10px;
+  letter-spacing: 0.8px;
+}
+
+.replay-stat strong {
+  font-size: 27px;
+  line-height: 1.2;
+}
+
+/* EXECUTION CONFIGURATION */
+
+.replay-config {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+  min-width: 0;
+}
+
+.replay-field {
+  flex: 1 1 180px;
+  min-width: 0;
+  gap: 8px;
+}
+
+.replay-field select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 9px 12px;
+}
+
+.replay-primary-button {
+  min-height: 40px;
+  padding: 10px 16px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* FIXED EXECUTION WORKSPACE */
+
+.replay-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.replay-graph-panel {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #090f19;
+}
+
+.replay-panel-heading {
+  padding: 14px 16px;
+  min-height: 48px;
+  flex-wrap: wrap;
+}
+
+/* Prevent the graph from expanding */
+
+.replay-graph {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 440px;
+  min-height: 440px;
+  max-height: 440px;
+  min-width: 0;
+  overflow: hidden;
+  contain: size layout;
+}
+
+.replay-graph > .react-flow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #090f19;
+}
+
+/* EXECUTION NODES */
+
+.replay-node {
+  width: 190px;
+  padding: 13px;
+  border-radius: 8px;
+}
+
+.replay-node-pending {
+  opacity: 0.85;
+}
+
+.replay-node-pending .replay-node-header,
+.replay-node-pending .replay-node-status {
+  color: #94a3b8;
+}
+
+.replay-node > strong {
+  font-size: 13px;
+  color: #e2e8f0;
+}
+
+.replay-node-info {
+  font-size: 10px;
+}
+
+/* GRAPH CONTROLS */
+
+.replay-page .react-flow__minimap {
+  width: 115px;
+  height: 80px;
+}
+
+.replay-page .react-flow__controls {
+  border-radius: 6px;
+}
+
+.replay-page .react-flow__controls-button {
+  width: 25px;
+  height: 25px;
+}
+
+/* GRAPH LEGEND */
+
+.replay-legend {
+  padding: 12px 16px;
+  gap: 14px;
+}
+
+.replay-legend span {
+  font-size: 10px;
+}
+
+/* EXECUTION INSPECTOR */
+
+.replay-inspector {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-height: 540px;
+  padding: 18px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+
+.replay-empty {
+  padding: 35px 0;
+}
+
+.replay-empty h3 {
+  font-size: 16px;
+  color: #e2e8f0;
+}
+
+.replay-empty p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.replay-event-card {
+  padding: 14px;
+  margin: 16px 0;
+}
+
+.replay-event-card h3 {
+  font-size: 17px;
+}
+
+.replay-detail {
+  padding: 11px 0;
+  font-size: 11px;
+}
+
+.replay-detail strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* EXECUTION TIMELINE */
+
+.replay-playback-panel {
+  padding: 18px;
+  margin-top: 20px;
+  min-width: 0;
+}
+
+.replay-playback-heading h2 {
+  font-size: 18px;
+  color: #e2e8f0;
+  margin: 10px 0 16px;
+}
+
+.replay-playback-heading > strong {
+  font-size: 22px;
+}
+
+.replay-playback-controls {
+  gap: 8px;
+}
+
+.replay-button {
+  padding: 9px;
+}
+
+.replay-play-button {
+  padding: 10px 16px;
+}
+
+.replay-slider {
+  margin: 14px 0;
+}
+
+/* EXECUTION CONSOLE */
+
+.replay-console {
+  margin-top: 20px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.replay-console-heading {
+  padding: 14px 16px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.replay-console-body {
+  min-height: 130px;
+  max-height: 260px;
+  padding: 14px;
+  overflow: auto;
+}
+
+.replay-log {
+  grid-template-columns: 40px 85px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.replay-log > span {
+  min-width: 0;
+}
+
+/* FOOTER */
+
+.replay-footer {
+  color: #64748b;
+  padding: 20px 0;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+/* RESPONSIVE LAYOUT */
+
+@media (max-width: 1100px) {
+  .replay-page {
+    padding: 20px;
+  }
+
+  .replay-workspace {
+    grid-template-columns: minmax(0, 1fr) 230px;
+  }
+}
+
+@media (max-width: 800px) {
+  .replay-page {
+    padding: 16px;
+  }
+
+  .replay-heading h1 {
+    font-size: 25px;
+  }
+
+  .replay-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .replay-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .replay-inspector {
+    border-left: 0;
+    border-top: 1px solid #293443;
+    max-height: 350px;
+  }
+
+  .replay-graph {
+    height: 380px;
+    min-height: 380px;
+    max-height: 380px;
+  }
+}
+
+@media (max-width: 480px) {
+  .replay-page {
+    padding: 12px;
+  }
+
+  .replay-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .replay-stat {
+    padding: 12px;
+  }
+
+  .replay-field {
+    flex-basis: 100%;
+  }
+
+  .replay-config .replay-primary-button {
+    width: 100%;
+  }
+
+  .replay-step-count {
+    margin-left: 0;
+  }
+}
