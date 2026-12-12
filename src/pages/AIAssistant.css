@@ -19,7 +19,7 @@
 }
 
 .ai-eyebrow {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -53,7 +53,7 @@
 .ai-status-dot {
   width: 7px;
   height: 7px;
-  background: #402128;
+  background: #38272b;
 }
 
 /* WORKSPACE */
@@ -89,7 +89,7 @@
 }
 
 .ai-chat-label {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -205,7 +205,7 @@
 }
 
 .ai-suggestion-list button:hover {
-  border-color: #71333c;
+  border-color: #65434a;
   background: #1b1b1f;
   color: #ededf0;
 }
@@ -221,7 +221,7 @@
 }
 
 .ai-input:focus-within {
-  border-color: #71333c;
+  border-color: #65434a;
 }
 
 .ai-input input {
@@ -256,7 +256,7 @@
 }
 
 .ai-input button span {
-  color: #ff8490;
+  color: #d99a9e;
   font-size: 16px;
 }
 
@@ -299,7 +299,7 @@
 }
 
 .ai-capability > strong {
-  color: #ff8490;
+  color: #d99a9e;
   font: 700 11px var(--display);
 }
 
@@ -326,7 +326,7 @@
 }
 
 .ai-side-note .ai-side-label {
-  color: #ff8490;
+  color: #d99a9e;
 }
 
 .ai-side-note > strong {
