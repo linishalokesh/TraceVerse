@@ -38,19 +38,26 @@ export default function CodeExplorer({ openPanel, blocked }) {
   const file = activeFile && Object.hasOwn(g.files, activeFile) ? activeFile : Object.keys(g.files)[0],
     sourceCode = (g.files[file] || "").split(/\r?\n/);
   useEffect(() => { void ensureSource(file); }, [ensureSource, file]);
-  const {nodes,edges} = useMemo(()=>{
-    const calls = new Map(g.nodes.map(n=>[n.id,[]]));
-    const edges = [];
-    for (const {source,target,uncertain} of g.edges) {
-      if (uncertain || !calls.has(source) || !calls.has(target)) continue;
-      calls.get(source).push(target);
-      edges.push([source,target]);
+  const {nodes,edges,moduleEdges} = useMemo(()=>{
+    // StudioGraph owns the expandable file groups. Never nest another
+    // parser-generated file node inside them.
+    const symbols = g.nodes.filter(n => n.kind !== "module");
+    const groups = new Map(g.nodes.filter(n=>n.kind==="module").map(n=>[n.id,"module:"+n.file]));
+    const calls = new Map(symbols.map(n=>[n.id,[]]));
+    const edges = [], moduleEdges = [];
+    for (const edge of g.edges) {
+      if ([edge.type,edge.kind,edge.originalType].includes("contains")) continue;
+      const {source,target,uncertain} = edge;
+      moduleEdges.push({...edge,source:groups.get(source)??source,target:groups.get(target)??target});
+      if (!calls.has(source) || !calls.has(target)) continue;
+      edges.push(edge);
+      if (!uncertain) calls.get(source).push(target);
     }
-    const nodes = g.nodes.map(n=>({
+    const nodes = symbols.map(n=>({
       ...n, lines:n.start_line+"–"+n.end_line, desc:n.file,
       type:n.kind.toUpperCase(), calls:calls.get(n.id)
     }));
-    return {nodes,edges};
+    return {nodes,edges,moduleEdges};
   },[g.nodes,g.edges]);
   const baseCurrent = nodes.find(
     (n) => n.id === selectedNodeId && n.file === file,
@@ -169,7 +176,7 @@ export default function CodeExplorer({ openPanel, blocked }) {
           </div>
           <div>
             <span>CONNECTIONS</span>
-            <strong>{edges.length}</strong>
+            <strong>{edges.filter(e=>!e.uncertain).length}</strong>
           </div>
         </div>
         <div className="explorer-stat">
@@ -364,7 +371,7 @@ export default function CodeExplorer({ openPanel, blocked }) {
             blast={mode==="Blast Radius"} modules={modules} files={moduleFiles}
             nodes={mode==="Replay"?nodes:visibleNodes}
             traversedEdges={mode==="Replay"?replay.edges:undefined}
-            edges={g.edges}
+            edges={modules?moduleEdges:edges}
             selected={selected}
             onSelect={(n) => {
               if(mode==="Replay"){replay.start(n.id);return}selectNode(n);

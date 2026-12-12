@@ -49,6 +49,10 @@ it("parses saved JS repositories when FastAPI lists files but produces no symbol
   expect(graph.project.language).toMatch(/JavaScript/);
   expect(graph.repo_id).toBe("saved");
   expect(graph.sourcePaths).toHaveLength(44);
-  expect(graph.nodes.map(n=>n.label)).toEqual(["run","save"]);
-  expect(graph.edges.some(e=>e.target===graph.nodes[1].id)).toBe(true);
+  const symbols = graph.nodes.filter(n=>n.kind!=="module");
+  expect(graph.nodes.filter(n=>n.kind==="module")).toHaveLength(files.length);
+  expect(symbols.map(n=>n.label)).toEqual(["run","save"]);
+  expect(graph.edges).toContainEqual(expect.objectContaining({
+    source:symbols[0].id, target:symbols[1].id, uncertain:false
+  }));
 });

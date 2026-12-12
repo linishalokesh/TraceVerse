@@ -5,19 +5,23 @@ it("resolves direct calls and retains uncertain calls at exact locations", () =>
     "a.py",
     "def save():\n    pass\ndef run():\n    save()\n    getattr(obj, key)()",
   );
-  expect(g.nodes.map((n) => [n.label, n.start_line, n.end_line])).toEqual([
+  const symbols = g.nodes.filter(n=>n.kind!=="module");
+  expect(g.nodes.filter(n=>n.kind==="module").map(n=>n.label)).toEqual(["a.py"]);
+  expect(symbols.map((n) => [n.label, n.start_line, n.end_line])).toEqual([
     ["save", 1, 2],
     ["run", 3, 5],
   ]);
   expect(g.edges).toContainEqual(
     expect.objectContaining({
-      source: g.nodes[1].id,
-      target: g.nodes[0].id,
+      source: symbols[1].id,
+      target: symbols[0].id,
       line: 4,
     }),
   );
   expect(g.edges.some((e) => e.uncertain)).toBe(true);
-  expect(parseSourceToGraph("empty.py", "").nodes).toEqual([]);
+  expect(parseSourceToGraph("empty.py", "").nodes).toEqual([
+    expect.objectContaining({kind:"module", file:"empty.py"}),
+  ]);
 });
 it("keeps shadowed parameters unresolved", () => {
   const g = parseSourceToGraph(

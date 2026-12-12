@@ -572,9 +572,9 @@ export default function VisualExecutionReplay({
 
   /* EXECUTION STATE */
 
-  const [startId, setStartId] = useState(
-    entryNodes[0]?.id || ""
-  );
+  const [selectedEntry, setSelectedEntry] = useState("");
+  const startId = entryNodes.some(node => node.id === selectedEntry)
+    ? selectedEntry : entryNodes[0]?.id || "";
 
   const [scenario, setScenario] =
     useState("success");
@@ -596,26 +596,6 @@ export default function VisualExecutionReplay({
 
   const [executionError, setExecutionError] =
     useState("");
-
-  /* RESET WHEN REPOSITORY CHANGES */
-
-  useEffect(() => {
-    setStartId(
-      entryNodes[0]?.id || ""
-    );
-
-    setScenario("success");
-
-    setEvents([]);
-
-    setCurrentStep(-1);
-
-    setIsPlaying(false);
-
-    setInspectedId(null);
-
-    setExecutionError("");
-  }, [executionGraph, entryNodes]);
 
   /* REACHABLE FAILURE SCENARIOS */
 
@@ -764,16 +744,7 @@ export default function VisualExecutionReplay({
   /* AUTOMATIC PLAYBACK */
 
   useEffect(() => {
-    if (!isPlaying || !events.length) {
-      return;
-    }
-
-    if (
-      currentStep >= events.length - 1
-    ) {
-      setIsPlaying(false);
-      return;
-    }
+    if (!isPlaying || !events.length || currentStep >= events.length - 1) return;
 
     const timer = setTimeout(() => {
       if (
@@ -928,7 +899,7 @@ export default function VisualExecutionReplay({
   /* CHANGE ENTRY SYMBOL */
 
   function changeEntrySymbol(event) {
-    setStartId(event.target.value);
+    setSelectedEntry(event.target.value);
 
     setScenario("success");
 

@@ -1,3 +1,4 @@
+import { isCallable } from "../src/utils/symbols";
 import { it, expect, vi } from "vitest";
 import JSZip from "jszip";
 import {
@@ -58,7 +59,7 @@ it("parses GitHub URLs, filters trees and loads immutable raw contents", async (
     .mockResolvedValueOnce(new Response("def run():\n    pass"));
   try {
     expect(
-      (await ingestGitHubRepo("org/repo", null, () => {})).nodes[0].label,
+      (await ingestGitHubRepo("org/repo", null, () => {})).nodes.find(isCallable).label,
     ).toBe("run");
     expect(fetcher.mock.calls[0][0]).toContain("/commits/HEAD");
     expect(fetcher.mock.calls[1][0]).toContain("/git/trees/abc?recursive=1");
@@ -127,7 +128,7 @@ it("falls back from failed backend to local ZIP parsing", async () => {
     .mockRejectedValue(new Error("offline"));
   try {
     expect(
-      (await mergeBackendOrLocalGraph(file, "http://offline")).nodes[0].label,
+      (await mergeBackendOrLocalGraph(file, "http://offline")).nodes.find(isCallable).label,
     ).toBe("save");
   } finally {
     request.mockRestore();

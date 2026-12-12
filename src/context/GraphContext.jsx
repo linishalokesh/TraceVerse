@@ -104,6 +104,18 @@ function hasPythonGraph(graph) {
   );
 }
 
+const HISTORY_KEY = "traceverse.browser-history.v1";
+function readHistory() {
+  try {
+    const items = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(items) ? items.filter(item => item?.graph && item?.repo_id) : [];
+  } catch { return []; }
+}
+function persistHistory(items) {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(items)); return true; }
+  catch { return false; }
+}
+
 export function GraphProvider({ children, onNavigate }) {
   const [graphData, setGraphData] = useState(
     () => prepareGraph(sampleGraph, true)
@@ -165,6 +177,22 @@ export function GraphProvider({ children, onNavigate }) {
 
   }), [graph, sourceFiles]);
 
+  // Keep browser history across page changes, even if localStorage is full.
+  const [history, setHistory] = useState(readHistory);
+  const [storageWarning, setStorageWarning] = useState("");
+  const saveAnalysis = useCallback(graph => {
+    const name = graph.project?.name;
+    if (!name || graph.repo_id || graph.repository?.isMock) return;
+    const id = "browser:" + (graph.historySource || name);
+    const items = [
+      {repo_id:id, repo_name:name, source:"Browser AST", graph},
+      ...history.filter(item => item.repo_id !== id)
+    ];
+    setHistory(items);
+    setStorageWarning(persistHistory(items) ? "" :
+      "Browser storage is full or unavailable. History is available until this page is closed.");
+  }, [history]);
+
   // Common repository ingestion workflow
 
   const ingest = useCallback(async (loader) => {
@@ -191,6 +219,7 @@ export function GraphProvider({ children, onNavigate }) {
 
       adaptGraph(prepared);
 
+      saveAnalysis(prepared);
       setGraphData(prepared);
 
       setLocation({
@@ -223,7 +252,7 @@ export function GraphProvider({ children, onNavigate }) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [saveAnalysis]);
 
   // File, folder and ZIP ingestion
 
@@ -447,6 +476,7 @@ export function GraphProvider({ children, onNavigate }) {
 
     graphData,
     setGraphData,
+    history, storageWarning,
     ...location,
 
     checkBackendHealth, listRepositories, loadLocalRepository: analyzeLocal,

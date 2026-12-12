@@ -1,35 +1,9 @@
 import {useEffect, useState} from "react";
 import {useGraph} from "../context/useGraph";
 
-const HISTORY_KEY = "traceverse.browser-history.v1";
-function readHistory() {
-  try {
-    const items = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-    return Array.isArray(items) ? items.filter(item => item?.graph && item?.repo_id) : [];
-  } catch { return []; }
-}
-function persistHistory(items) {
-  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(items)); return true; }
-  catch { return false; }
-}
-
 export default function RepositoryPanel({connected, refresh, onOpen, onDNA, github, children}) {
-  const {listRepositories, openRepository, loadLocalRepository, loading, graphData, updateGraph} = useGraph();
+  const {listRepositories, openRepository, loadLocalRepository, loading, history, storageWarning, updateGraph} = useGraph();
   const [repos, setRepos] = useState([]);
-  const [history, setHistory] = useState(readHistory);
-  const [storageWarning, setStorageWarning] = useState("");
-  useEffect(() => {
-    if (loading || !graphData || graphData.repository?.isMock || graphData.repo_id || !graphData.project?.name) return;
-    const name = graphData.project.name;
-    const id = "browser:" + (graphData.historySource || name);
-    setHistory(previous => {
-      if (previous.some(item => item.repo_id === id && item.graph === graphData)) return previous;
-      return [{repo_id:id, repo_name:name, source:"Browser AST", graph:graphData}, ...previous.filter(item => item.repo_id !== id)];
-    });
-  }, [graphData, loading]);
-  useEffect(() => {
-    setStorageWarning(persistHistory(history) ? "" : "Browser storage is full or unavailable. History is available until this page is closed.");
-  }, [history]);
   const [path, setPath] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {

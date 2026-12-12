@@ -1652,47 +1652,6 @@ export function parseProject(name, files) {
       totalBranches
   };
 
-  /* DEVELOPMENT CONSOLE */
-
-  if (import.meta.env.DEV) {
-    console.groupCollapsed(
-      `[TraceVerse Parser] ${name}`
-    );
-
-    console.table({
-      files: fileEntries.length,
-
-      symbols: nodes.length,
-
-      totalEdges: normalizedEdges.length,
-
-      resolvedCalls: resolvedCalls.length,
-
-      unresolvedCalls: unresolvedCalls.length,
-
-      connectedSymbols: connectedSymbols.size,
-
-      controlFlowEvents: totalBranches
-    });
-
-    console.log(
-      "Resolved calls:",
-      resolvedCalls.slice(0, 30)
-    );
-
-    console.log(
-      "Unresolved calls:",
-      unresolvedCalls.slice(0, 30)
-    );
-
-    console.log(
-      "Parser warnings:",
-      warnings
-    );
-
-    console.groupEnd();
-  }
-
   /* =========================================
      RETURN REPOSITORY GRAPH
   ========================================= */

@@ -11,7 +11,7 @@ export default function CodeDNA() {
   const [selection, setSelection] = useState(null);
   const [query,setQuery]=useState(""),[compare,setCompare]=useState("");
   const files = Object.keys(g.files);
-  const hot = g.nodes.filter(n => !n.nodeType).sort((a,b) => (b.metrics?.complexity||0)-(a.metrics?.complexity||0));
+  const hot = g.nodes.filter(n => !n.nodeType && n.kind !== "module").sort((a,b) => (b.metrics?.complexity||0)-(a.metrics?.complexity||0));
   const issues = useMemo(()=>Object.keys(g.files).flatMap(f => analyzeCodeIssues(f,g.files[f],g)),[g]);
   const health = Math.max(0,Math.round(100-100*issues.length/Math.max(1,hot.length)));
   const modules = files.map(file => ({file, complexity:hot.filter(n=>n.file===file).reduce((s,n)=>s+(n.metrics?.complexity||0),0), lines:g.files[file]?.split("\n").length ?? g.fileMetadata?.find(m=>m.path===file)?.loc ?? 0}));

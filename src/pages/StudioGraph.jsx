@@ -40,6 +40,7 @@ export default function StudioGraph({
       for (const [file,members] of groups) {
         const id = "module:" + file;
         nodes.push({id,file,kind:"module",label:file,group:true});
+        representatives.set(id,id);
         for (const n of members) {
           const visible = expanded.has(file) || n.nodeType;
           if (visible) nodes.push(n);

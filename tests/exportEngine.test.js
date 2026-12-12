@@ -17,11 +17,13 @@ it("protects embedded script boundaries", () =>
   expect(
     generateInteractiveHtml({ ...g, files: { a: "</script><img>" } }),
   ).not.toContain("</script><img>"));
-it.each(["MD", "TXT"])("exports real counts for %s", (format) =>
-  expect(generateReportContent({ graphData: g, issues: [], format })).toContain(
-    String(g.nodes.length),
-  ),
-);
+it.each(["MD", "TXT"])("exports real counts for %s", (format) => {
+  const lines = generateReportContent({graphData:g, issues:[], format}).split("\n");
+  expect(lines.slice(1,6)).toEqual(["Files: 4","Functions: 5","Edges: 7","","Complexity"]);
+  expect(lines.slice(6, -2)).toEqual(g.nodes.map(n=>
+    "- "+n.label+" · "+(n.metrics?.complexity??null)+" ("+n.file+":"+n.start_line+")"
+  ));
+});
 
 it("routes same-file calls around the right edge", () => {
   const nodes = g.nodes.slice(0, 2).map((n) => ({ ...n, file: "one.py" }));

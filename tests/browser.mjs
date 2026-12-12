@@ -30,18 +30,17 @@ try {
   }
   assert.deepEqual(await page.locator(".sidebar .nav-item").evaluateAll(items=>items.map(i=>i.ariaLabel)),
     ["Overview","Studio","3D Code City","Live Replay"]);
-  assert.deepEqual(await page.locator(".fixture-pills button").allTextContents(),[
-    "e-commerce-api · Python","payment-service · TS","legacy-ledger · COBOL"
-  ]);
-  await page.getByText("Code DNA & Health").waitFor();
-  await page.locator(".fingerprint-score").filter({hasText:"/100"}).waitFor();
-  await page.getByText("Language profile").waitFor();
-  await page.locator(".fingerprint-tile").first().click();
-  await checkFocus();
-  await click("Overview");
-  await page.locator(".fingerprint-row").first().click();
+  await page.getByRole("heading",{name:"Analyze a repository"}).waitFor();
+  await page.getByLabel("GitHub repository").waitFor();
+  await page.getByLabel("Local folder path").waitFor();
+  await page.getByRole("heading",{name:"Analyzed Repositories"}).waitFor();
+  await button("Select files").waitFor();
+  assert.equal(await page.locator(".upload-panel input[type=file][multiple]").count(),2);
+  assert.equal(await page.locator(".fingerprint-page").count(),0);
+  await click("Studio");
   await checkFocus();
   assert.equal(await page.locator(".breadcrumb strong").innerText(),"Studio");
+  await page.locator(".explorer-stats").filter({hasText:"e-commerce-api"}).waitFor();
   await click("Settings");
   await page.getByRole("dialog").filter({hasText:/FastAPI :8000.*(Gemini|Local AST).*Language adapters/}).waitFor();
   await page.keyboard.press("Escape");
@@ -112,45 +111,33 @@ try {
   }
   await click("Close dialog");
   await click("Overview");
-  const folder=await page.evaluateHandle(()=>{
-    const data=new DataTransfer();
-    data.items.add(new File(["def one():\n    return 1"],"one.py"));
-    data.items.add(new File(["def two():\n    return 2"],"two.py"));
-    return data;
-  });
-  await page.locator(".upload-panel").dispatchEvent("drop",{dataTransfer:folder});
-  await page.locator(".metric strong").first().filter({hasText:/^2$/}).waitFor();
-  await folder.dispose();
-  await page
-    .locator("input[type=file]")
-    .first()
-    .setInputFiles({
-      name: "hello.py",
-      mimeType: "text/plain",
-      buffer: Buffer.from("def hello():\n    return 1"),
-    });
-  await page.locator(".metrics-grid").filter({hasText:"hello.py"}).waitFor();
-  await page.getByText(/Parsed successfully/).waitFor();
-  await click("Studio"); await deep("Ask AI");
-  await click("Explain hello");
-  await page.locator(".ai-input button").click();
-  await click("[hello.py:1]");
-  await openSource();
-  assert.match(
-    await page.locator(".active-code-line").innerText(),
-    /def hello/,
-  );
-  await click("Auto-Tour");
-  for (let i=1; i<=3; i++) await page.locator(".tour-banner").getByRole("button",{name:"Next"}).click();
-  await page.locator(".tour-banner").filter({hasText:"0 static issues found"}).waitFor();
-  await click("Finish");
   for (const project of [
     "e-commerce-api",
     "payment-service",
     "legacy-ledger",
   ]) {
-    await click("Overview");
-    await click("Open " + project);
+    if (project !== "e-commerce-api") {
+      const archive = new JSZip();
+      if (project === "payment-service") {
+        archive.file("api.ts", "import { charge } from './billing';\nexport function pay(amount:number){\n if(amount>0){\n return charge(amount);\n }\n return false;\n}");
+        archive.file("billing.ts", "export function charge(amount:number){\n return fetch('/payments',{method:'POST'});\n}");
+      } else {
+        archive.file("ledger.cbl", [
+          "IDENTIFICATION DIVISION.", "PROGRAM-ID. LEDGER.", "PROCEDURE DIVISION.",
+          "RUN-BATCH.", "    PERFORM LOAD-ENTRY", "    IF VALID-ENTRY",
+          "       PERFORM POST-ENTRY", "    END-IF.", "LOAD-ENTRY.", "    READ LEDGER-FILE.",
+          "POST-ENTRY.", "    WRITE AUDIT-RECORD.", "    CALL 'AUDIT'."
+        ].map(line=>"       "+line).join("\n"));
+        archive.file("audit.cbl","       IDENTIFICATION DIVISION.\n       PROGRAM-ID. AUDIT.\n       PROCEDURE DIVISION.\n       SAVE-AUDIT.\n           WRITE AUDIT-FILE.");
+      }
+      await page.locator(".upload-panel input[type=file]").first().setInputFiles({
+        name:project+".zip",mimeType:"application/zip",buffer:await archive.generateAsync({type:"nodebuffer"})
+      });
+      await page.locator(".metrics-grid").filter({hasText:project}).waitFor();
+      await button("Code DNA for "+project).waitFor();
+    }
+    await click("Studio");
+    if (await page.locator(".studio-overlay").count()) await click("Close inspector");
     await page
       .getByRole("button", { name: "Focus Graph", exact: true })
       .waitFor();
@@ -158,6 +145,10 @@ try {
     if(project==="e-commerce-api"){
       const stage=page.locator(".studio-stage");
       await stage.evaluate(el=>el.scrollIntoView({block:"center"}));
+      assert.equal(await stage.locator(".studio-node").count(),7);
+      assert.equal(await stage.locator('[data-role="module"]').count(),0);
+      await stage.locator(".studio-live-pill").filter({hasText:"LIVE FLOW"}).waitFor();
+      assert.ok(await stage.locator(".flow-packet animateMotion").count()>0);
       const entry=stage.locator('[data-role="entrypoint"]').first();
       const paths=stage.locator("path.flow-edge");
       assert.equal(await stage.locator(".tier-label").count(),5);
@@ -232,6 +223,9 @@ try {
     await page.locator(".studio-node").first().click();
     if (project === "e-commerce-api") {
       await page.locator(".studio-fullscreen svg").waitFor();
+      await page.locator(".studio-overlay .chip-stat").first().waitFor();
+      await page.locator(".studio-overlay .link-chip").first().waitFor();
+      await page.locator(".studio-overlay .primary-action").waitFor();
       await click("Fullscreen");
       await page.locator(".studio-stage:fullscreen").waitFor();
       const checkAnchor = async () => {
@@ -265,8 +259,11 @@ try {
       .waitFor();
     await click("Module Map");
     const count = await page.locator(".studio-node").count();
+    const fileCount = await page.getByLabel("Explorer file").locator("option").count();
+    assert.equal(await page.locator(".studio-node[aria-expanded]").count(),fileCount);
     await page.locator(".studio-node").first().click();
     assert.ok((await page.locator(".studio-node").count()) > count);
+    assert.equal(await page.locator('[data-role="module"]').count(),fileCount);
     await page.locator(".studio-node").first().click();
     assert.equal(await page.locator(".studio-node").count(), count);
     await page.locator(".studio-node[aria-expanded=false]").first().click();
@@ -285,6 +282,17 @@ try {
     assert.equal(await button("Visual Execution Replay").getAttribute("aria-pressed"), "true");
     await page.getByRole("heading",{name:"Live Execution Replay"}).waitFor();
     assert.ok(await page.locator("main select").first().isEnabled());
+    if (project === "e-commerce-api") {
+      const config = page.locator(".replay-config select");
+      const entry = config.first();
+      await entry.selectOption({index:1});
+      assert.equal(await entry.evaluate(el=>el.selectedIndex),1);
+      await config.nth(1).selectOption("failure");
+      await page.getByLabel("Playback speed").selectOption("4");
+      await click("Start Execution");
+      await page.getByText("FINISHED",{exact:true}).first().waitFor();
+      assert.equal(await page.locator(".replay-play-button").getAttribute("aria-label"),"Play");
+    }
     await click("Source-Level Replay");
     await page
       .getByLabel("Entry function")
@@ -324,7 +332,7 @@ try {
     assert.ok((await page.locator(".report-document").innerText()).includes(project));
     await click("Close dialog");
     await click("Overview");
-    await page.locator(".fingerprint-metrics").waitFor();
+    assert.equal(await page.locator(".fingerprint-metrics").count(),0);
     assert.ok(
       (await page.locator(".metrics-grid").innerText()).includes(project),
     );
@@ -340,6 +348,52 @@ try {
     ),
   );
   await page.locator(".studio-overlay").filter({hasText:"POST-ENTRY"}).waitFor();
+  await click("Overview");
+  const folder=await page.evaluateHandle(()=>{
+    const data=new DataTransfer();
+    data.items.add(new File(["def one():\n    return 1"],"one.py"));
+    data.items.add(new File(["def two():\n    return 2"],"two.py"));
+    return data;
+  });
+  await page.locator(".upload-panel").dispatchEvent("drop",{dataTransfer:folder});
+  await page.locator(".metrics-grid").filter({hasText:"one.py"}).waitFor();
+  await page.locator(".metric strong").first().filter({hasText:/^2$/}).waitFor();
+  await folder.dispose();
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles({
+      name: "hello.py",
+      mimeType: "text/plain",
+      buffer: Buffer.from("def hello():\n    return greet()\n\ndef greet():\n    return 1"),
+    });
+  await page.locator(".metrics-grid").filter({hasText:"hello.py"}).waitFor();
+  await page.getByText(/Parsed successfully/).waitFor();
+  for (const selector of [".fingerprint-tile",".fingerprint-row"]) {
+    await click("Code DNA for hello.py");
+    await page.getByRole("heading",{name:"Code DNA & Health"}).waitFor();
+    await page.locator(".fingerprint-score").filter({hasText:"/100"}).waitFor();
+    await page.getByText("Language profile").waitFor();
+    await page.locator(selector).filter({hasText:"hello"}).first().click();
+    await checkFocus();
+    assert.equal(await page.locator(".breadcrumb strong").innerText(),"Studio");
+    assert.equal(await page.locator(".studio-node.chosen strong").innerText(),"hello");
+    await page.locator(".studio-overlay").filter({hasText:"def hello"}).waitFor();
+    if (selector===".fingerprint-tile") await click("Overview");
+  }
+  await deep("Ask AI");
+  await click("Explain hello");
+  await page.locator(".ai-input button").click();
+  await click("[hello.py:1]");
+  await openSource();
+  assert.match(
+    await page.locator(".active-code-line").innerText(),
+    /def hello/,
+  );
+  await click("Auto-Tour");
+  for (let i=1; i<=3; i++) await page.locator(".tour-banner").getByRole("button",{name:"Next"}).click();
+  await page.locator(".tour-banner").filter({hasText:"0 static issues found"}).waitFor();
+  await click("Finish");
   if (process.env.TRACEVERSE_BACKEND_TEST) {
     await click("Overview");
     await page.getByText("FastAPI :8000 Connected").waitFor();
@@ -361,16 +415,15 @@ try {
     await page.locator(".studio-node").filter({hasText:/place/}).first().waitFor();
     await click("Overview");
     await saved.waitFor();
-    page.once("dialog", dialog=>dialog.accept());
-    const deleted = page.waitForResponse(r=>r.request().method()==="DELETE" && r.url().endsWith("/"+result.repo_id));
-    await click("Delete analysis "+result.repo_name);
-    assert.equal((await deleted).status(),200);
-    await saved.waitFor({state:"detached"});
+    await click("Code DNA for "+result.repo_name);
+    await page.locator(".fingerprint-score").waitFor();
+    await click("Overview");
 
     // Exercise the deferred source path with a real multi-file FastAPI upload.
     const zip = new JSZip();
     for (let i=0; i<45; i++) {
-      zip.file("workspace/module"+i+".py", "def symbol"+i+"():\n    return "+i+"\n");
+      const body = i === 0 ? "helper()\n\ndef helper():\n    return 0" : String(i);
+      zip.file("workspace/module"+i+".py", "def symbol"+i+"():\n    return "+body+"\n");
     }
     const requested = new Set();
     page.on("request", request => {
