@@ -13,8 +13,8 @@ function persistHistory(items) {
   catch { return false; }
 }
 
-export default function RepositoryPanel({connected, refresh, onOpen, github, children}) {
-  const {listRepositories, openRepository, deleteRepository, loadLocalRepository, loading, repoId, resetGraph, graphData, updateGraph} = useGraph();
+export default function RepositoryPanel({connected, refresh, onOpen, onDNA, github, children}) {
+  const {listRepositories, openRepository, loadLocalRepository, loading, graphData, updateGraph} = useGraph();
   const [repos, setRepos] = useState([]);
   const [history, setHistory] = useState(readHistory);
   const [storageWarning, setStorageWarning] = useState("");
@@ -41,14 +41,6 @@ export default function RepositoryPanel({connected, refresh, onOpen, github, chi
     return () => {active = false;};
   }, [connected, refresh, listRepositories]);
 
-  async function remove(repo) {
-    if (!window.confirm("Remove the saved analysis of " + repo.repo_name + "?")) return;
-    try {
-      await deleteRepository(repo.repo_id);
-      setRepos(items => items.filter(item => item.repo_id !== repo.repo_id));
-      if (repoId === repo.repo_id) resetGraph();
-    } catch (e) { setError(e.message); }
-  }
 
   return <section className="saved-repositories">
     <div className="ingest-fields">{github}
@@ -69,15 +61,13 @@ export default function RepositoryPanel({connected, refresh, onOpen, github, chi
       <button disabled={loading} onClick={()=>{if(updateGraph(repo.graph))onOpen()}}>
         <strong>{repo.repo_name}</strong> <small>{repo.source}</small>
       </button>
-      <button disabled={loading} aria-label={"Delete browser analysis " + repo.repo_name} onClick={()=>{
-        if (window.confirm("Remove the saved analysis of " + repo.repo_name + "?")) setHistory(items=>items.filter(item=>item.repo_id!==repo.repo_id));
-      }}>Delete</button>
+      <button disabled={loading} aria-label={"Code DNA for " + repo.repo_name} onClick={()=>{if(updateGraph(repo.graph))onDNA()}}>Code DNA</button>
     </div>)}
     {connected && repos.map(repo => <div key={repo.repo_id}>
         <button disabled={loading} onClick={async()=>{if(await openRepository(repo.repo_id))onOpen()}}>
           <strong>{repo.repo_name}</strong> <small>{repo.source}</small>
         </button>
-        <button disabled={loading} aria-label={"Delete analysis " + repo.repo_name} onClick={()=>remove(repo)}>Delete</button>
+        <button disabled={loading} aria-label={"Code DNA for " + repo.repo_name} onClick={async()=>{if(await openRepository(repo.repo_id))onDNA()}}>Code DNA</button>
       </div>)}
   </section>;
 }
