@@ -1,78 +1,34 @@
+import { useState } from "react";
 import { useGraph } from "../context/GraphContext";
 import { adapters } from "../utils/codeParser";
 import { analyzeCodeIssues } from "../utils/detectiveAnalyzer";
+import "./CodeDNA.css";
+
 export default function CodeDNA() {
-  const { graphData: g, navigateToLocation } = useGraph(),
-    files = Object.keys(g.files),
-    issues = files.flatMap((f) => analyzeCodeIssues(f, g.files[f], g)),
-    hot = [...g.nodes]
-      .filter((n) => !n.nodeType)
-      .sort((a, b) => b.metrics.complexity - a.metrics.complexity);
-  return (
-    <section className="studio-page">
-      <header>
-        <small>{g.project.name}</small>
-        <h1>Code DNA</h1>
-      </header>
-      <div className="dna-metrics">
-        {Object.entries({
-          Files: files.length,
-          Functions: hot.filter((n) =>
-            ["function", "procedure"].includes(n.kind),
-          ).length,
-          Edges: g.edges.length,
-          "Health score": Math.max(
-            0,
-            Math.round(100 - (100 * issues.length) / Math.max(1, hot.length)),
-          ),
-        }).map(([label, v]) => (
-          <div key={label}>
-            <small>{label}</small>
-            <strong>{v}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="studio-columns">
-        <article>
-          <h2>Language breakdown</h2>
-          {adapters.map((a) => {
-            const count = files.filter((f) =>
-              a.extensions.includes(f.split(".").pop().toLowerCase()),
-            ).length;
-            return (
-              count > 0 && (
-                <p key={a.name}>
-                  {a.name} · {count} files
-                </p>
-              )
-            );
-          })}
-          <h3>Module complexity</h3>
-          {files.map((f) => (
-            <p key={f}>
-              {f} ·{" "}
-              {hot
-                .filter((n) => n.file === f)
-                .reduce((s, n) => s + n.metrics.complexity, 0)}
-            </p>
-          ))}
-        </article>
-        <article>
-          <h2>Complexity hotspots</h2>
-          {hot.slice(0, 10).map((n) => (
-            <button
-              className="studio-row"
-              key={n.id}
-              onClick={() => navigateToLocation(n.file, n.start_line, n.id)}
-            >
-              {n.label}
-              <small>
-                {n.metrics.complexity} · {n.file}:{n.start_line}
-              </small>
-            </button>
-          ))}
-        </article>
-      </div>
-    </section>
-  );
+  const { graphData: g, navigateToLocation } = useGraph();
+  const [view, setView] = useState("structure");
+  const [selection, setSelection] = useState(null);
+  const files = Object.keys(g.files);
+  const hot = g.nodes.filter(n => !n.nodeType).sort((a,b) => b.metrics.complexity-a.metrics.complexity);
+  const issues = files.flatMap(f => analyzeCodeIssues(f,g.files[f],g));
+  const health = Math.max(0,Math.round(100-100*issues.length/Math.max(1,hot.length)));
+  const modules = files.map(file => ({file, complexity:hot.filter(n=>n.file===file).reduce((s,n)=>s+n.metrics.complexity,0), lines:g.files[file].split("\n").length}));
+  const key = view === "structure" ? "complexity" : "lines";
+  const max = Math.max(1,...modules.map(m=>m[key]));
+  const selected = modules.find(m=>m.file===selection);
+  return <main className="fingerprint-page">
+    <header className="fingerprint-header"><small>{g.project.name}</small><h1>Code DNA</h1><p>Structural fingerprint of the active repository.</p></header>
+    <div className="fingerprint-metrics">{[["Source files",files.length],["Functions",hot.filter(n=>["function","procedure"].includes(n.kind)).length],["Dependencies",g.edges.length],["Health score",health+"/100"]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
+    <div className="fingerprint-grid">
+      <section className="fingerprint-panel">
+        <h2>Structural fingerprint</h2>
+        <div className="fingerprint-tabs">{[["structure","Complexity"],["density","Source lines"]].map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</div>
+        <div className="fingerprint-tiles">{modules.map(m=><button key={m.file} aria-pressed={selection===m.file} onClick={()=>setSelection(m.file)} title={m.file} className="fingerprint-tile" style={{"--strength":100*m[key]/max+"%"}}><span className="fingerprint-fill"/><span>{m.file}</span><strong>{m[key]}</strong></button>)}</div>
+        <div className="fingerprint-legend"><span>Lower {view==="structure"?"complexity":"line count"}</span><span>Higher</span></div>
+        {selected&&<div className="fingerprint-detail"><strong>{selected.file}</strong><span>Complexity {selected.complexity} · {selected.lines} lines</span><button onClick={()=>navigateToLocation(selected.file,1)}>Open source ↗</button><button onClick={()=>setSelection(null)}>Clear</button></div>}
+      </section>
+      <section className="fingerprint-panel"><h2>Health indicator</h2><div className="fingerprint-score">{health}<small>/100</small></div><div className="fingerprint-track"><span style={{width:health+"%"}}/></div><p>Heuristic score based on detected issues per parsed symbol.</p><div className="fingerprint-stat"><span>Detected issues</span><strong>{issues.length}</strong></div><div className="fingerprint-stat"><span>Parsed symbols</span><strong>{hot.length}</strong></div><div className="fingerprint-stat"><span>Dependency edges</span><strong>{g.edges.length}</strong></div></section>
+    </div>
+    <div className="fingerprint-grid"><section className="fingerprint-panel"><h2>Language profile</h2>{adapters.map(a=>{const count=files.filter(f=>a.extensions.includes(f.split(".").pop().toLowerCase())).length;return count>0&&<div className="fingerprint-stat" key={a.name}><span>{a.name}</span><strong>{count} files</strong></div>})}</section><section className="fingerprint-panel"><h2>Complexity hotspots</h2>{hot.slice(0,10).map(n=><button className="fingerprint-row" key={n.id} onClick={()=>navigateToLocation(n.file,n.start_line,n.id)}><span>{n.label}</span><small>{n.metrics.complexity} · {n.file}:{n.start_line}</small></button>)}</section></div>
+  </main>;
 }

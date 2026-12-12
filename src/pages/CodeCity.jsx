@@ -21,9 +21,9 @@ export default function CodeCity({ g, onSelect }) {
       scene = new THREE.Scene(),
       camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
     el.append(canvas);
-    scene.background = new THREE.Color("#171612");
+    scene.background = new THREE.Color("#101012");
     const controls = new OrbitControls(camera, canvas);
-    scene.add(new THREE.HemisphereLight(0xffecd0, 0x71685c, 2.8));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x707078, 2.8));
     const light = new THREE.DirectionalLight(0xffffff, 2);
     light.position.set(10, 20, 10);
     scene.add(light);
@@ -51,18 +51,18 @@ export default function CodeCity({ g, onSelect }) {
       scene.add(mesh);
       return mesh;
     }
-    box(extent + 3, 0.3, extent + 3, "#332f28", 0, -0.35, 0);
+    box(extent + 3, 0.3, extent + 3, "#28282d", 0, -0.35, 0);
     files.forEach((f, i) => {
       const x = ((i % cols) + 0.5 - cols / 2) * stride,
         z = (Math.floor(i / cols) + 0.5 - cols / 2) * stride;
-      box(stride - 0.5, 0.2, stride - 0.5, "#736452", x, 0, z);
+      box(stride - 0.5, 0.2, stride - 0.5, "#777780", x, 0, z);
       const c = document.createElement("canvas");
       c.width = 512;
       c.height = 64;
       const pen = c.getContext("2d");
-      pen.fillStyle = "#f5f4f0";
+      pen.fillStyle = "#f0f0f2";
       pen.fillRect(0, 0, 512, 64);
-      pen.fillStyle = "#171612";
+      pen.fillStyle = "#101012";
       pen.font = "30px monospace";
       pen.fillText(f, 8, 43, 495);
       const texture = new THREE.CanvasTexture(c),
@@ -86,10 +86,10 @@ export default function CodeCity({ g, onSelect }) {
           h,
           w,
           (n.metrics?.complexity || 1) > 4
-            ? "#d67250"
+            ? "#d99a9e"
             : (n.metrics?.complexity || 1) > 1
-              ? "#c58a36"
-              : "#7f9981",
+              ? "#c47b82"
+              : "#a0a0a8",
           x + ((j % side) - (side - 1) / 2) * 2,
           h / 2 + 0.1,
           z + (Math.floor(j / side) - (side - 1) / 2) * 2,

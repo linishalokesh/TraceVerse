@@ -3,8 +3,8 @@
   width: 100%;
   min-height: calc(100vh - 70px);
   padding: 30px 35px;
-  color: #191919;
-  background: #f5f4f0;
+  color: #ededf0;
+  background: #1b1b1f;
   box-sizing: border-box;
 }
 
@@ -19,7 +19,7 @@
 }
 
 .detective-eyebrow {
-  color: #a16b22;
+  color: #d99a9e;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -27,13 +27,13 @@
 
 .detective-header h1 {
   margin: 10px 0 6px;
-  font: 800 32px 'Space Grotesk', sans-serif;
+  font: 800 32px var(--display);
   letter-spacing: -1.5px;
 }
 
 .detective-header p {
   margin: 0;
-  color: #77746e;
+  color: #a5a5ae;
   font-size: 12px;
 }
 
@@ -42,10 +42,10 @@
   align-items: center;
   gap: 15px;
   padding: 13px 17px;
-  border: 1px solid #191919;
+  border: 1px solid #34343a;
   border-radius: 0;
-  background: #191919;
-  color: #fff;
+  background: #17171a;
+  color: #e4e4e9;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -53,12 +53,12 @@
 }
 
 .detective-scan span {
-  color: #d49a45;
+  color: #d99a9e;
   font-size: 15px;
 }
 
 .detective-scan:hover {
-  background: #34312b;
+  background: #17171a;
 }
 
 /* STATISTICS */
@@ -67,8 +67,8 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 20px;
-  border: 1px solid #deddd7;
-  background: #fff;
+  border: 1px solid #34343a;
+  background: #1b1b1f;
 }
 
 .detective-stat {
@@ -77,7 +77,7 @@
   gap: 10px;
   min-width: 0;
   padding: 17px 20px;
-  border-right: 1px solid #deddd7;
+  border-right: 1px solid #34343a;
 }
 
 .detective-stat:last-child {
@@ -85,28 +85,28 @@
 }
 
 .detective-stat span {
-  color: #85827c;
+  color: #a5a5ae;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1.1px;
 }
 
 .detective-stat strong {
-  color: #191919;
-  font: 700 23px 'Space Grotesk', sans-serif;
+  color: #ededf0;
+  font: 700 23px var(--display);
   overflow-wrap: anywhere;
 }
 
 .detective-stat .error-number {
-  color: #b7473d;
+  color: #d99a9e;
 }
 
 .detective-stat .warning-number {
-  color: #a16b22;
+  color: #d99a9e;
 }
 
 .detective-stat .health-number {
-  color: #a16b22;
+  color: #d99a9e;
   font-size: 14px;
 }
 
@@ -123,8 +123,8 @@
 .detective-issues-panel {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid #deddd7;
-  background: #fff;
+  border: 1px solid #34343a;
+  background: #1b1b1f;
 }
 
 /* PANEL HEADINGS */
@@ -135,8 +135,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 16px 18px;
-  background: #191919;
-  color: #fff;
+  background: #17171a;
+  color: #e4e4e9;
 }
 
 .detective-panel-heading > div {
@@ -146,7 +146,7 @@
 }
 
 .panel-index {
-  color: #d49a45;
+  color: #d99a9e;
   font-size: 9px;
   font-weight: 800;
 }
@@ -158,11 +158,11 @@
 
 .detective-panel-heading select {
   padding: 7px 9px;
-  border: 1px solid #555149;
+  border: 1px solid #34343a;
   border-radius: 0;
   outline: none;
-  background: #252525;
-  color: #fff;
+  background: #17171a;
+  color: #e4e4e9;
   font-size: 9px;
 }
 
@@ -174,15 +174,15 @@
   align-items: center;
   gap: 10px;
   padding: 13px 17px;
-  border-bottom: 1px solid #deddd7;
-  background: #faf9f6;
-  color: #55524c;
+  border-bottom: 1px solid #34343a;
+  background: #1b1b1f;
+  color: #ededf0;
   font-size: 10px;
   font-weight: 700;
 }
 
 .file-status {
-  color: #a16b22;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -194,7 +194,7 @@
   padding: 17px 0;
   min-height: 330px;
   overflow-x: auto;
-  background: #fff;
+  background: #1b1b1f;
 }
 
 .detective-code-line {
@@ -210,24 +210,24 @@
 
 .detective-code-line.has-issue {
   cursor: pointer;
-  background: #fff8ed;
+  background: #1b1b1f;
 }
 
 .detective-code-line.active-issue {
-  border-left-color: #c58a36;
-  background: #f6ecda;
+  border-left-color: #65434a;
+  background: #1b1b1f;
 }
 
 .line-number {
   width: 22px;
   flex-shrink: 0;
-  color: #aaa69c;
+  color: #a5a5ae;
   text-align: right;
   font: 10px monospace;
 }
 
 .detective-code-line code {
-  color: #35332e;
+  color: #ededf0;
   font: 11px/1.6 'SFMono-Regular', Consolas, monospace;
 }
 
@@ -239,18 +239,18 @@
 }
 
 .line-indicator.error {
-  color: #a83f35;
-  background: #f8e8e4;
+  color: #d99a9e;
+  background: #1b1b1f;
 }
 
 .line-indicator.warning {
-  color: #93611f;
-  background: #f8eedc;
+  color: #d99a9e;
+  background: #1b1b1f;
 }
 
 .line-indicator.info {
-  color: #66645c;
-  background: #eeede8;
+  color: #a5a5ae;
+  background: #1b1b1f;
 }
 
 .detective-code-footer {
@@ -258,8 +258,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 12px 17px;
-  border-top: 1px solid #deddd7;
-  color: #85827c;
+  border-top: 1px solid #34343a;
+  color: #a5a5ae;
   font-size: 8px;
   font-weight: 700;
   letter-spacing: .8px;
@@ -268,7 +268,7 @@
 /* ISSUE LIST */
 
 .issue-count {
-  color: #d49a45;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -278,7 +278,7 @@
   display: flex;
   flex-direction: column;
   padding: 10px 14px;
-  border-bottom: 1px solid #deddd7;
+  border-bottom: 1px solid #34343a;
 }
 
 .detective-issue {
@@ -289,11 +289,11 @@
   width: 100%;
   padding: 14px 11px;
   border: none;
-  border-bottom: 1px solid #eeede8;
+  border-bottom: 1px solid #34343a;
   border-left: 2px solid transparent;
   border-radius: 0;
-  background: #fff;
-  color: #191919;
+  background: #1b1b1f;
+  color: #ededf0;
   text-align: left;
   cursor: pointer;
 }
@@ -303,12 +303,12 @@
 }
 
 .detective-issue:hover {
-  background: #faf9f6;
+  background: #1b1b1f;
 }
 
 .detective-issue.selected {
-  border-left-color: #c58a36;
-  background: #fff8ed;
+  border-left-color: #65434a;
+  background: #1b1b1f;
 }
 
 .issue-content {
@@ -319,20 +319,20 @@
 }
 
 .issue-content strong {
-  color: #191919;
+  color: #ededf0;
   font-size: 11px;
   font-weight: 750;
 }
 
 .issue-content span {
-  color: #85827c;
+  color: #a5a5ae;
   font-size: 8px;
   letter-spacing: .6px;
 }
 
 .issue-arrow {
   flex-shrink: 0;
-  color: #a16b22;
+  color: #d99a9e;
   font-size: 15px;
 }
 
@@ -343,7 +343,7 @@
 }
 
 .detail-label {
-  color: #85827c;
+  color: #a5a5ae;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1.2px;
@@ -351,8 +351,8 @@
 
 .detective-detail h3 {
   margin: 12px 0 9px;
-  color: #191919;
-  font: 700 17px 'Space Grotesk', sans-serif;
+  color: #ededf0;
+  font: 700 17px var(--display);
 }
 
 .detail-severity {
@@ -364,23 +364,23 @@
 }
 
 .detail-severity.error {
-  color: #a83f35;
-  background: #f8e8e4;
+  color: #d99a9e;
+  background: #1b1b1f;
 }
 
 .detail-severity.warning {
-  color: #93611f;
-  background: #f8eedc;
+  color: #d99a9e;
+  background: #1b1b1f;
 }
 
 .detail-severity.info {
-  color: #66645c;
-  background: #eeede8;
+  color: #a5a5ae;
+  background: #1b1b1f;
 }
 
 .detective-detail > p {
   margin: 13px 0 17px;
-  color: #77746e;
+  color: #a5a5ae;
   font-size: 10px;
   line-height: 1.7;
 }
@@ -389,12 +389,12 @@
 
 .suggested-fix {
   padding: 15px;
-  border: 1px solid #deddd7;
-  background: #f8f7f3;
+  border: 1px solid #34343a;
+  background: #1b1b1f;
 }
 
 .suggested-fix-title {
-  color: #a16b22;
+  color: #d99a9e;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -402,7 +402,7 @@
 
 .suggested-fix p {
   margin: 10px 0;
-  color: #55524c;
+  color: #ededf0;
   font-size: 10px;
   line-height: 1.6;
 }
@@ -411,9 +411,9 @@
   margin: 0;
   padding: 12px;
   overflow-x: auto;
-  border-left: 2px solid #c58a36;
-  background: #191919;
-  color: #eeeae1;
+  border-left: 2px solid #65434a;
+  background: #17171a;
+  color: #e4e4e9;
   font: 10px/1.7 'SFMono-Regular', Consolas, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -424,9 +424,9 @@
 .detective-note {
   margin-top: 13px;
   padding: 11px;
-  border: 1px solid #e6cda7;
-  background: #fff8ed;
-  color: #916125;
+  border: 1px solid #34343a;
+  background: #1b1b1f;
+  color: #d99a9e;
   font-size: 9px;
   line-height: 1.6;
 }
@@ -436,8 +436,8 @@
 .detective-disclaimer {
   margin-top: 18px;
   padding: 14px 0;
-  border-top: 1px solid #deddd7;
-  color: #85827c;
+  border-top: 1px solid #34343a;
+  color: #a5a5ae;
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -474,8 +474,8 @@
   }
 
   .detective-stat:nth-child(-n+2) {
-    border-bottom: 1px solid #deddd7;
+    border-bottom: 1px solid #34343a;
   }
 }
 
-.detective-modes{display:flex;flex-wrap:wrap;gap:.4rem}.detective-modes button,.detective-detail button:not(.detective-issue){color:inherit;background:transparent;border:1px solid #796345;padding:.5rem .75rem;cursor:pointer}.detective-modes [aria-pressed=true]{border-color:#c58a36;color:#c58a36}.detective-code-panel textarea{display:block;width:100%;min-height:8rem;background:#151310;color:#f5f4f0;padding:1rem;font-family:monospace}
+.detective-modes{display:flex;flex-wrap:wrap;gap:.4rem}.detective-modes button,.detective-detail button:not(.detective-issue){color: inherit;background: transparent;border: 1px solid #65434a;padding:.5rem .75rem;cursor:pointer}.detective-modes [aria-pressed=true]{border-color: #65434a;color: #d99a9e}.detective-code-panel textarea{display:block;width:100%;min-height:8rem;background: #17171a;color: #e4e4e9;padding:1rem;font-family:monospace}
